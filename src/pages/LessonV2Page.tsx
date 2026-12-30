@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Heart, Mic, Snail, Volume2, X, XCircle } from 'lucide-react';
+import { CheckCircle2, Eye, Heart, Mic, Snail, Volume2, VolumeX, X, XCircle } from 'lucide-react';
 import type { LessonV2 } from '../types';
 import { useStore } from '../store/AppStore';
 import {
@@ -13,7 +13,7 @@ import {
 } from '../lib/rules';
 import { sounds } from '../lib/sounds';
 import { newlyCompleted, questsAfterAnswer, questsAfterLesson, type Quest } from '../lib/quests';
-import { canRecognize, isMuted, listenOnce, speak, speakDialogue, stopSpeaking } from '../lib/speech';
+import { canRecognize, listenOnce, speak, speakDialogue, stopSpeaking } from '../lib/speech';
 import { checkProduction, type ChecklistResult } from '../lib/validation';
 import { Button } from '../components/Button';
 import { ExerciseV2View } from '../components/ExerciseV2';
@@ -27,7 +27,7 @@ interface Props {
 type Phase = 'intro' | 'listen' | 'exercise' | 'tip' | 'production' | 'done' | 'outOfHearts';
 
 export function LessonV2Page({ lesson, practice, onExit }: Props) {
-  const { active, updateActive } = useStore();
+  const { active, state, updateActive, setMutedSetting } = useStore();
   // Retoma de onde parou se saiu no meio desta lição.
   const [saved] = useState(() => {
     const s = active?.lessonInProgress;
@@ -55,7 +55,11 @@ export function LessonV2Page({ lesson, practice, onExit }: Props) {
   const heartsAtStart = useRef(active?.hearts ?? 0);
 
   const ttsRate = active ? AGE_GROUPS[active.ageGroup].ttsRate : 1;
-  const muted = isMuted();
+  const muted = state.settings.muted;
+  const readingMode = active?.prefs.readingMode ?? 'bilingual';
+  const [revealedLines, setRevealedLines] = useState<Set<number>>(new Set());
+  const [revealedChunks, setRevealedChunks] = useState<Set<string>>(new Set());
+  const autoplayDone = useRef(false);
 
   useEffect(() => () => stopSpeaking(), []);
 
@@ -90,6 +94,14 @@ export function LessonV2Page({ lesson, practice, onExit }: Props) {
       },
     });
   }
+
+  // Historinha automática (opção nos Ajustes): uma vez ao entrar na escuta.
+  useEffect(() => {
+    if (phase !== 'listen' || autoplayDone.current) return;
+    autoplayDone.current = true;
+    if (active?.prefs.autoplayDialogue && !muted && !showTranscript) playDialogue(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
 
   function checkExercise() {
     if (!checker || !exercise) return;
@@ -207,6 +219,14 @@ export function LessonV2Page({ lesson, practice, onExit }: Props) {
       <div className="h-4 flex-1 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label="Progresso da lição" aria-valuenow={stepNow} aria-valuemax={totalSteps}>
         <div className="h-full rounded-full bg-emerald-500 transition-all duration-500" style={{ width: `${(stepNow / totalSteps) * 100}%` }} />
       </div>
+      <button
+        onClick={() => setMutedSetting(!muted)}
+        aria-label={muted ? 'Ligar o som' : 'Desligar o som'}
+        aria-pressed={muted}
+        className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border-2 border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+      >
+        {muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />}
+      </button>
       {practice ? (
         <span className="rounded-lg bg-sky-100 px-2 py-1 text-xs font-extrabold uppercase text-sky-600">Treino</span>
       ) : (
@@ -244,7 +264,15 @@ export function LessonV2Page({ lesson, practice, onExit }: Props) {
             <ul className="space-y-1">
               {lesson.chunks.map((c) => (
                 <li key={c.id} className="font-bold text-brand-700">
-                  {c.text} <span className="font-normal text-slate-500">— {c.pt}</span>
+                  {c.text}{' '}
+                  <ChunkTranslation
+                    id={c.id}
+                    pt={c.pt}
+                    mode={readingMode}
+                    revealed={revealedChunks.has(c.id)}
+                    onReveal={() => setRevealedChunks((prev) => new Set(prev).add(c.id))}
+                    prefix="— "
+                  />
                 </li>
               ))}
             </ul>
@@ -317,7 +345,13 @@ export function LessonV2Page({ lesson, practice, onExit }: Props) {
                 {lesson.chunks.map((c) => (
                   <li key={c.id}>
                     <span className="rounded-full border border-brand-500/30 bg-brand-50 px-3 py-1 font-extrabold text-brand-700">{c.text}</span>{' '}
-                    <span className="text-slate-500">{c.pt}</span>
+                    <ChunkTranslation
+                      id={c.id}
+                      pt={c.pt}
+                      mode={readingMode}
+                      revealed={revealedChunks.has(c.id)}
+                      onReveal={() => setRevealedChunks((prev) => new Set(prev).add(c.id))}
+                    />
                   </li>
                 ))}
               </ul>
@@ -369,26 +403,47 @@ export function LessonV2Page({ lesson, practice, onExit }: Props) {
               </div>
             ) : (
               <div className="space-y-3">
-                {lesson.dialogue.map((line, i) => (
-                  <button
-                    key={i}
-                    onClick={() => speak(line.en, ttsRate, line.speaker === 'a' ? 1.15 : 0.85)}
-                    aria-label={`Ouvir a fala de ${line.name}: ${line.en}`}
-                    className={`block w-full max-w-[92%] rounded-3xl border-2 p-4 text-left transition ${
-                      line.speaker === 'b' ? 'ml-auto border-brand-500/30 bg-brand-50' : 'border-slate-200 bg-white'
-                    } ${playingLine === i ? 'ring-4 ring-brand-500/30' : ''}`}
-                  >
-                    <span className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-slate-400">{line.name}</span>
-                    <span className="block text-lg font-bold">{line.en}</span>
-                    <span className="block text-slate-500">{line.pt}</span>
-                  </button>
-                ))}
+                {lesson.dialogue.map((line, i) => {
+                  const showPt =
+                    readingMode === 'bilingual' ||
+                    readingMode === 'listen-read' ||
+                    (readingMode === 'hidden-translation' && revealedLines.has(i));
+                  const highlight = readingMode === 'listen-read' && playingLine === i;
+                  return (
+                    <div
+                      key={i}
+                      aria-current={highlight ? 'true' : undefined}
+                      className={`w-full max-w-[92%] rounded-3xl border-2 p-4 transition ${
+                        line.speaker === 'b' ? 'ml-auto border-brand-500/30 bg-brand-50' : 'border-slate-200 bg-white'
+                      } ${highlight ? 'border-brand-500 bg-brand-100 ring-4 ring-brand-500/40' : playingLine === i ? 'ring-4 ring-brand-500/30' : ''}`}
+                    >
+                      <button
+                        onClick={() => speak(line.en, ttsRate, line.speaker === 'a' ? 1.15 : 0.85)}
+                        aria-label={`Ouvir a fala de ${line.name}: ${line.en}`}
+                        className="block w-full text-left"
+                      >
+                        <span className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-slate-400">{line.name}</span>
+                        <span className="block text-lg font-bold">{line.en}</span>
+                      </button>
+                      {showPt && <span className="mt-1 block text-slate-500">{line.pt}</span>}
+                      {readingMode === 'hidden-translation' && !revealedLines.has(i) && (
+                        <button
+                          onClick={() => setRevealedLines((prev) => new Set(prev).add(i))}
+                          aria-label={`Revelar a tradução da fala de ${line.name}`}
+                          className="mt-2 flex min-h-11 items-center gap-2 rounded-xl border-2 border-dashed border-slate-300 px-3 font-bold text-slate-500 hover:bg-slate-50"
+                        >
+                          <Eye className="size-5" /> Toque para ver a tradução
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
                 <div className="flex flex-wrap gap-3 pt-1">
                   <button
                     onClick={() => playDialogue(false)}
                     className="flex min-h-12 items-center gap-2 rounded-2xl border-2 border-slate-200 bg-white px-4 font-extrabold hover:bg-slate-50"
                   >
-                    <Volume2 className="size-5" /> Ouvir de novo
+                    <Volume2 className="size-5" /> {readingMode === 'listen-read' ? 'Ouvir acompanhando' : 'Ouvir de novo'}
                   </button>
                   <button
                     onClick={() => playDialogue(true)}
@@ -563,5 +618,42 @@ export function LessonV2Page({ lesson, practice, onExit }: Props) {
         )}
       </footer>
     </div>
+  );
+}
+
+
+/** Tradução de um chunk conforme o modo de leitura escolhido. */
+function ChunkTranslation({
+  id,
+  pt,
+  mode,
+  revealed,
+  onReveal,
+  prefix = '',
+}: {
+  id: string;
+  pt: string;
+  mode: string;
+  revealed: boolean;
+  onReveal: () => void;
+  prefix?: string;
+}) {
+  if (mode === 'english') return null;
+  if (mode === 'hidden-translation' && !revealed) {
+    return (
+      <button
+        onClick={onReveal}
+        aria-label={`Revelar a tradução de ${id}`}
+        className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 font-bold text-slate-500 underline decoration-dashed hover:bg-slate-50"
+      >
+        <Eye className="size-4" /> tradução
+      </button>
+    );
+  }
+  return (
+    <span className="font-normal text-slate-500">
+      {prefix}
+      {pt}
+    </span>
   );
 }

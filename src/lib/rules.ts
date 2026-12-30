@@ -2,6 +2,7 @@ import type { AgeGroup, CefrLevel, HistoryEntry, UserProfile } from '../types';
 import { findLevel, trackLevels, tracks } from '../data/curriculum';
 import { lessonsFor } from '../data/v2';
 import { daysBetween, todayKey, weekKey } from './dates';
+import { DEFAULT_PREFS } from './prefs';
 
 // Regras do jogo em um único lugar, como funções puras (fáceis de testar).
 
@@ -98,6 +99,7 @@ export function newProfile(
     trainingDay: null,
     unlockedThrough: opts.unlockedThrough ?? 0,
     placementScore: opts.placementScore ?? null,
+    prefs: { ...DEFAULT_PREFS },
   };
 }
 

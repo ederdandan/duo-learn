@@ -116,3 +116,58 @@ GoatCounter/Google Fonts, SW v2 servido. O navegador headless deste
 ambiente não navega para fora (túnel bloqueado), então a lição jogável foi
 provada no build idêntico local — a abertura no aparelho é a conferência
 final do Eder.
+
+## v2.1.0 — temas, fonte e modos de leitura (30/12/2026)
+
+Pedido do Eder: "Add temas, modos de leitura, possibilidade de aumentar e
+diminuir o tamanho da fonte. E outras coisas que faz sentido ter nesse
+tipo de app". Preferências **por perfil** (cada pessoa da família tem as
+suas no mesmo aparelho), com espelho no aparelho para a tela de perfis já
+abrir no tema do último perfil usado. Migração do estado v2.0.0 sem perder
+progresso, mudo nem preferências.
+
+O que entrou, tudo nos Ajustes em seções no Perfil (valor atual ao lado,
+uma escolha por folha), tela de lição limpa:
+
+- **Temas**: claro / escuro / seguir o aparelho (reage à troca do sistema
+  sem recarregar). Escuro de verdade em todas as telas — o tema remapeia a
+  paleta inteira (superfícies, textos, feedback certo/errado, dica,
+  ranking), com contraste medido no playtest.
+- **Cor de destaque**: roxo, verde, azul, laranja, rosa (tons escolhidos
+  para texto branco sobre o botão passar em contraste).
+- **Tamanho da fonte**: A− / A+ em 5 degraus (Pequena → Enorme) sobre a
+  base da trilha (60+ parte de 20px e chega a 27,5px), aplicado ao app
+  inteiro e persistido.
+- **Modos de leitura** (valem depois da revelação; a escuta sem texto
+  continua sem texto em todos): ouvir e ler junto (fala atual destacada
+  durante o TTS — destaque por fala, não palavra a palavra, que o TTS do
+  navegador não garante), inglês + tradução, só inglês, tradução escondida
+  com toque para revelar. Vale também para os blocos aprendidos.
+- **Extras que fazem sentido**: velocidade da voz (5 opções sobre a base
+  da trilha), historinha automática ao entrar na lição, efeitos de
+  acerto/erro separados do mudo da voz, mudo também dentro da lição,
+  reduzir animações (seguindo o aparelho ou forçado), contraste reforçado,
+  status de conexão/instalado e rever o tutorial.
+
+Testes: 26 testes de regra (5 novos: tema/movimento, degraus de fonte,
+preferências inválidas, migração v2.0→v2.1, ida e volta das preferências);
+`scripts/playtest-prefs.mjs` com 34 verificações — lição completa no escuro
+com fonte máxima, claro com fonte mínima, os 4 modos de leitura com a
+escuta sem texto preservada, troca de ajustes pela tela persistindo após
+recarregar, seguir-o-aparelho reagindo à troca simulada do sistema,
+migração v2.0 com XP/mudo preservados, 60+ fonte máxima em paisagem com
+botão principal visível, desktop escuro e ranking; contraste medido
+(principal escuro 19,15; secundário 8,76; feedback de erro 8,27; claro
+5,53); ~19 screenshots olhadas. Regressão: playtest das 4 trilhas OK e
+bateria de 26 sessões 26/26.
+
+Defeitos achados e corrigidos no caminho: linha de ajuste com valor longo
+("Seguir o aparelho") estourava a largura com fonte máxima (overflow de
+32px) — valor agora quebra dentro da linha; harness de teste re-semeava o
+estado a cada recarregamento e mascarava a persistência — corrigido e
+retestado.
+
+Sem prova (só o celular do Eder confirma): TTS real com destaque
+acompanhando a fala, microfone, iOS/autoplay da historinha automática,
+instalação/atualização por cima da v2.0.0 e se a família acha os ajustes
+sem explicação.

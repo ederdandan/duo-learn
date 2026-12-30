@@ -9,8 +9,162 @@
   --color-brand-700: #6d28d9;
 }
 
+/* ---------- Cores de destaque (Ajustes → Aparência) ---------- */
+/* Cada destaque troca a paleta brand inteira; os tons 600/700 foram
+   escolhidos para texto branco sobre eles passar em contraste. */
+html[data-accent='verde'] {
+  --color-brand-50: #f0fdf4;
+  --color-brand-100: #dcfce7;
+  --color-brand-500: #16a34a;
+  --color-brand-600: #15803d;
+  --color-brand-700: #166534;
+}
+html[data-accent='azul'] {
+  --color-brand-50: #f0f9ff;
+  --color-brand-100: #e0f2fe;
+  --color-brand-500: #0284c7;
+  --color-brand-600: #0369a1;
+  --color-brand-700: #075985;
+}
+html[data-accent='laranja'] {
+  --color-brand-50: #fff7ed;
+  --color-brand-100: #ffedd5;
+  --color-brand-500: #ea580c;
+  --color-brand-600: #c2410c;
+  --color-brand-700: #9a3412;
+}
+html[data-accent='rosa'] {
+  --color-brand-50: #fdf2f8;
+  --color-brand-100: #fce7f3;
+  --color-brand-500: #db2777;
+  --color-brand-600: #be185d;
+  --color-brand-700: #9d174d;
+}
+
+/* ---------- Tema escuro ---------- */
+/* O app inteiro usa utilitários slate/brand/semânticos que leem variáveis
+   CSS do Tailwind v4. O tema escuro remapeia a paleta: superfícies claras
+   viram escuras, textos escuros viram claros, e os fundos tingidos
+   (certo/errado/dica) ganham versão escura com texto legível. */
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --color-slate-50: #0b1220;
+  --color-slate-100: #1c2942;
+  --color-slate-200: #334155;
+  --color-slate-300: #475569;
+  --color-slate-400: #9fb0c3;
+  --color-slate-500: #b3c1d4;
+  --color-slate-600: #cbd5e1;
+  --color-slate-700: #e2e8f0;
+  --color-slate-800: #f1f5f9;
+  --color-slate-900: #f8fafc;
+  --color-brand-50: color-mix(in srgb, var(--color-brand-500) 16%, #0b1220);
+  --color-brand-100: color-mix(in srgb, var(--color-brand-500) 26%, #0b1220);
+  --color-emerald-50: #052e22;
+  --color-emerald-100: #064e3b;
+  --color-emerald-200: #065f46;
+  --color-rose-50: #3b0a1e;
+  --color-rose-100: #4c0519;
+  --color-rose-200: #881337;
+  --color-amber-50: #332200;
+  --color-amber-100: #451a03;
+  --color-sky-50: #082f49;
+  --color-sky-100: #0c3a5c;
+  --color-sky-200: #075985;
+  --color-orange-50: #431407;
+  --color-violet-50: #2e1065;
+  --color-violet-100: #3b1478;
+}
+/* bg-white é superfície de card (não texto): vira superfície escura.
+   text-white continua branco sobre botões coloridos. */
+html[data-theme='dark'] .bg-white {
+  background-color: #16213a;
+}
+html[data-theme='dark'] .hover\:bg-white:hover {
+  background-color: #1e2a44;
+}
+html[data-theme='dark'] .bg-white\/60 {
+  background-color: rgb(255 255 255 / 0.14);
+}
+/* Textos coloridos escuros sobre fundo escuro: clareiam só como texto,
+   sem mexer nos botões/bordas que usam os mesmos tons. */
+html[data-theme='dark'] .text-brand-600 {
+  color: color-mix(in srgb, var(--color-brand-500) 45%, white);
+}
+html[data-theme='dark'] .text-brand-700,
+html[data-theme='dark'] .hover\:text-brand-600:hover {
+  color: color-mix(in srgb, var(--color-brand-500) 35%, white);
+}
+html[data-theme='dark'] .text-emerald-500,
+html[data-theme='dark'] .text-emerald-600,
+html[data-theme='dark'] .text-emerald-700,
+html[data-theme='dark'] .text-emerald-800 {
+  color: #6ee7b7;
+}
+html[data-theme='dark'] .text-rose-500,
+html[data-theme='dark'] .text-rose-600,
+html[data-theme='dark'] .text-rose-700,
+html[data-theme='dark'] .text-rose-800,
+html[data-theme='dark'] .hover\:text-rose-600:hover {
+  color: #fda4af;
+}
+html[data-theme='dark'] .text-amber-500,
+html[data-theme='dark'] .text-amber-600,
+html[data-theme='dark'] .text-amber-700,
+html[data-theme='dark'] .text-amber-800,
+html[data-theme='dark'] .text-amber-900,
+html[data-theme='dark'] .hover\:text-amber-700:hover {
+  color: #fcd34d;
+}
+html[data-theme='dark'] .text-sky-500,
+html[data-theme='dark'] .text-sky-600,
+html[data-theme='dark'] .text-sky-700 {
+  color: #7dd3fc;
+}
+html[data-theme='dark'] .text-orange-500,
+html[data-theme='dark'] .text-orange-600,
+html[data-theme='dark'] .text-orange-700 {
+  color: #fdba74;
+}
+html[data-theme='dark'] .text-violet-700 {
+  color: #c4b5fd;
+}
+html[data-theme='dark'] input,
+html[data-theme='dark'] textarea,
+html[data-theme='dark'] select {
+  color-scheme: dark;
+}
+
+/* ---------- Contraste reforçado (opção nos Ajustes) ---------- */
+html[data-contrast='high'] {
+  --color-slate-400: #475569;
+  --color-slate-500: #334155;
+  --color-slate-200: #94a3b8;
+  --color-slate-300: #64748b;
+}
+html[data-theme='dark'][data-contrast='high'] {
+  --color-slate-400: #d7e3f2;
+  --color-slate-500: #e8eff8;
+  --color-slate-200: #7d92ad;
+  --color-slate-300: #9db2c9;
+}
+html[data-contrast='high'] :focus-visible {
+  outline-width: 4px;
+}
+
+/* ---------- Reduzir animações ---------- */
+html[data-motion='reduce'] *,
+html[data-motion='reduce'] *::before,
+html[data-motion='reduce'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
 html {
-  /* O tamanho base muda por faixa etária (ver App.tsx): tudo em rem acompanha. */
+  /* O tamanho base muda por trilha × degrau da fonte (ver App.tsx):
+     tudo em rem acompanha. */
   transition: font-size 0.2s;
 }
 

@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { AppState, UserProfile } from '../types';
+import type { AppState, Prefs, UserProfile } from '../types';
 import { KEY_V2, loadState, mergeStates, parseState, saveState } from './storage';
 import { refreshProfile } from '../lib/rules';
 import { ensureQuests } from '../lib/quests';
-import { setMuted } from '../lib/speech';
+import { setMuted, setVoiceRateMultiplier } from '../lib/speech';
+import { setSoundEffects } from '../lib/sounds';
 
 interface Store {
   state: AppState;
@@ -19,6 +20,8 @@ interface Store {
   selectProfile: (id: string | null) => void;
   updateActive: (fn: (p: UserProfile) => UserProfile) => void;
   setMutedSetting: (muted: boolean) => void;
+  /** Atualiza preferências do perfil ativo e o espelho do aparelho. */
+  updatePrefs: (patch: Partial<Prefs>) => void;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -40,6 +43,14 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setMuted(state.settings.muted);
   }, [state.settings.muted]);
+
+  // Voz/efeitos seguem as preferências do perfil ativo (ou o espelho).
+  const activePrefs =
+    state.profiles.find((p) => p.id === state.activeProfileId)?.prefs ?? state.settings.prefs;
+  useEffect(() => {
+    setVoiceRateMultiplier(activePrefs.voiceRate);
+    setSoundEffects(activePrefs.soundEffects);
+  }, [activePrefs.voiceRate, activePrefs.soundEffects]);
 
   useEffect(() => {
     const serialized = JSON.stringify(state);
@@ -100,7 +111,25 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           ...s,
           profiles: s.profiles.map((p) => (p.id === s.activeProfileId ? ensureQuests(stamp(fn(p))) : p)),
         })),
-      setMutedSetting: (muted) => setRaw((s) => ({ ...s, settings: { ...s.settings, muted } })),
+      setMutedSetting: (muted) =>
+        setRaw((s) => ({ ...s, settings: { ...s.settings, muted, prefsUpdatedAt: Date.now() } })),
+      updatePrefs: (patch) =>
+        setRaw((s) => {
+          const now = Date.now();
+          const profiles = s.profiles.map((p) =>
+            p.id === s.activeProfileId ? stamp({ ...p, prefs: { ...p.prefs, ...patch } }) : p,
+          );
+          const active = profiles.find((p) => p.id === s.activeProfileId);
+          return {
+            ...s,
+            profiles,
+            settings: {
+              ...s.settings,
+              prefs: active ? active.prefs : { ...s.settings.prefs, ...patch },
+              prefsUpdatedAt: now,
+            },
+          };
+        }),
     };
   }, [state, setState, loadWarning, saveError]);
 

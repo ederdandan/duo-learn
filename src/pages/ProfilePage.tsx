@@ -24,6 +24,7 @@ import { Avatar } from '../components/Avatar';
 import { PhotoPicker } from '../components/PhotoPicker';
 import { InstallCard } from '../components/InstallCard';
 import { ExportButton, ImportButton } from '../components/BackupControls';
+import { SettingsPanel } from '../components/SettingsPanel';
 
 export function ProfilePage() {
   const { active, updateActive, selectProfile, removeProfile } = useStore();
@@ -88,6 +89,8 @@ export function ProfilePage() {
         <Stat label="Para revisar" value={Object.keys(active.reviews).length} icon="🔁" />
         <Stat label="Erros fixados" value={active.mastered} icon="🧠" />
       </div>
+
+      <SettingsPanel />
 
       <section className="rounded-3xl border-2 border-slate-200 bg-white p-5">
         <h2 className="mb-1 text-lg font-extrabold">🎯 Meta diária</h2>

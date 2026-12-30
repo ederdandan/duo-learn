@@ -4,6 +4,13 @@
 
 let muted = false;
 export const isMuted = () => muted;
+
+// Velocidade da voz escolhida nos Ajustes (multiplica a base da trilha).
+let voiceRateMultiplier = 1;
+export function setVoiceRateMultiplier(v: number) {
+  voiceRateMultiplier = v > 0 ? v : 1;
+}
+export const getVoiceRateMultiplier = () => voiceRateMultiplier;
 export function setMuted(v: boolean) {
   muted = v;
   if (v) stopSpeaking();
@@ -35,7 +42,7 @@ export function speak(text: string, rate = 1, pitch = 1) {
   stopSpeaking();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'en-US';
-  u.rate = rate;
+  u.rate = rate * voiceRateMultiplier;
   u.pitch = pitch;
   const v = englishVoice();
   if (v) u.voice = v;
@@ -70,7 +77,7 @@ export function speakDialogue(
     opts.onLine?.(i);
     const u = new SpeechSynthesisUtterance(line.en);
     u.lang = 'en-US';
-    u.rate = baseRate * (opts.slow ? 0.65 : 1) * (line.speaker === 'a' ? 1.02 : 0.94);
+    u.rate = baseRate * voiceRateMultiplier * (opts.slow ? 0.65 : 1) * (line.speaker === 'a' ? 1.02 : 0.94);
     u.pitch = line.speaker === 'a' ? 1.15 : 0.85;
     const v = englishVoice();
     if (v) u.voice = v;

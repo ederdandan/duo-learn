@@ -2,6 +2,10 @@
 import { isMuted } from './speech';
 
 let ctx: AudioContext | null = null;
+let effectsOn = true;
+export function setSoundEffects(v: boolean) {
+  effectsOn = v;
+}
 
 function audio() {
   if (!ctx) {
@@ -14,7 +18,7 @@ function audio() {
 }
 
 function tone(freq: number, start: number, duration: number, type: OscillatorType = 'sine', volume = 0.15) {
-  if (isMuted()) return;
+  if (isMuted() || !effectsOn) return;
   const a = audio();
   if (!a) return;
   const osc = a.createOscillator();

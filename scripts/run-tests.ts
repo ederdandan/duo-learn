@@ -13,6 +13,14 @@ import { newProfile, setMaxHearts, trainingXpFor, completeLesson } from '../src/
 import { pickQuests, questFeasible, questsAfterAnswer, questsAfterLesson, QUEST_POOL } from '../src/lib/quests';
 import { generateTraining } from '../src/lib/generator';
 import { placementResult } from '../src/lib/placement';
+import {
+  DEFAULT_PREFS,
+  FONT_STEPS,
+  fontPx,
+  normalizePrefs,
+  resolveReduceMotion,
+  resolveTheme,
+} from '../src/lib/prefs';
 import { chunksById, lessonsFor } from '../src/data/v2';
 import type { AppState } from '../src/types';
 
@@ -266,6 +274,66 @@ test('nivelamento libera sem punir e sem prometer demais', () => {
   const none = placementResult([1, 1, 1, 1, 1, 1, 1, 1], 20);
   assert.equal(none.unlockedThrough, 0);
   assert.ok(none.messagePt.length > 0);
+});
+
+// ---------- Preferências v2.1 (temas, fonte, leitura) ----------
+test('tema: seguir o aparelho reage ao sistema; claro/escuro mandam', () => {
+  assert.equal(resolveTheme('system', true), 'dark');
+  assert.equal(resolveTheme('system', false), 'light');
+  assert.equal(resolveTheme('dark', false), 'dark');
+  assert.equal(resolveTheme('light', true), 'light');
+  assert.equal(resolveReduceMotion('system', true), true);
+  assert.equal(resolveReduceMotion('full', true), false);
+  assert.equal(resolveReduceMotion('reduce', false), true);
+});
+test('fonte: degraus sobre a base da trilha (60+ parte maior)', () => {
+  assert.equal(FONT_STEPS.length >= 4, true);
+  assert.equal(fontPx('adults', 1), 16);
+  assert.equal(fontPx('seniors', 1), 20);
+  assert.ok(fontPx('seniors', 4) > fontPx('seniors', 1));
+  assert.ok(fontPx('kids', 0) < fontPx('kids', 1));
+  assert.equal(fontPx('adults', 99), fontPx('adults', FONT_STEPS.length - 1));
+  assert.equal(fontPx('adults', -3), fontPx('adults', 0));
+});
+test('preferências inválidas caem no padrão sem quebrar', () => {
+  const p = normalizePrefs({ theme: 'azul', fontStep: 99, voiceRate: 7, readingMode: 'x', highContrast: 'sim' });
+  assert.equal(p.theme, DEFAULT_PREFS.theme);
+  assert.equal(p.fontStep, FONT_STEPS.length - 1);
+  assert.equal(p.voiceRate, DEFAULT_PREFS.voiceRate);
+  assert.equal(p.readingMode, DEFAULT_PREFS.readingMode);
+  assert.equal(p.highContrast, false);
+  assert.deepEqual(normalizePrefs(null), DEFAULT_PREFS);
+});
+test('migração v2.0 → v2.1: progresso e mudo preservados, prefs ganham padrão', () => {
+  const v20 = {
+    version: 2,
+    profiles: [
+      {
+        id: 'p1', name: 'Eder', ageGroup: 'adults', xp: 340, completedLessons: ['adults-01'],
+        learnedChunks: ['c1'], updatedAt: 123, tutorialSeen: true,
+      },
+    ],
+    activeProfileId: 'p1',
+    settings: { muted: true },
+  };
+  const state = parseState(v20);
+  assert.equal(state.profiles[0].xp, 340);
+  assert.deepEqual(state.profiles[0].completedLessons, ['adults-01']);
+  assert.equal(state.settings.muted, true);
+  assert.deepEqual(state.profiles[0].prefs, DEFAULT_PREFS);
+  assert.deepEqual(state.settings.prefs, DEFAULT_PREFS);
+});
+test('preferências salvas sobrevivem ao parse (ida e volta)', () => {
+  const prefs = { ...DEFAULT_PREFS, theme: 'dark' as const, accent: 'verde' as const, fontStep: 3, readingMode: 'hidden-translation' as const };
+  const state = parseState({
+    version: 2,
+    profiles: [{ id: 'p1', name: 'Ana', prefs }],
+    activeProfileId: 'p1',
+    settings: { muted: false, prefs, prefsUpdatedAt: 999 },
+  });
+  assert.deepEqual(state.profiles[0].prefs, prefs);
+  assert.equal(state.settings.prefs.theme, 'dark');
+  assert.equal(state.settings.prefsUpdatedAt, 999);
 });
 
 console.log(`\n${passed} testes passaram${process.exitCode ? ' (com falhas acima)' : ' ✔'}`);

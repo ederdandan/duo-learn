@@ -75,6 +75,8 @@ export interface UserProfile {
   /** Nivelamento: até que ordem de lição está liberado (pula o básico sem XP). */
   unlockedThrough: number;
   placementScore: number | null;
+  /** Preferências de aparência/leitura deste perfil (v2.1). */
+  prefs: Prefs;
 }
 
 export type QuestMetric = 'xp' | 'lessons' | 'perfect' | 'combo' | 'speaking' | 'listening' | 'pairs' | 'reviews';
@@ -215,11 +217,46 @@ export interface Unit {
   levels: Level[];
 }
 
+// ---------- Preferências (v2.1: temas, fonte, modos de leitura) ----------
+
+export type ThemePref = 'system' | 'light' | 'dark';
+export type AccentPref = 'roxo' | 'verde' | 'azul' | 'laranja' | 'rosa';
+/** Como a transcrição/textos da lição aparecem depois da escuta sem texto. */
+export type ReadingMode = 'listen-read' | 'english' | 'bilingual' | 'hidden-translation';
+export type MotionPref = 'system' | 'reduce' | 'full';
+
+/**
+ * Preferências POR PERFIL: cada pessoa da família tem seu tema, fonte e
+ * modo de leitura no mesmo aparelho. O estado também guarda um espelho em
+ * `settings.prefs` (último perfil usado) pra tela de perfis já abrir no
+ * tema certo antes de escolher quem vai jogar.
+ */
+export interface Prefs {
+  theme: ThemePref;
+  accent: AccentPref;
+  /** Degrau do tamanho da fonte (0..4, ver FONT_STEPS em lib/prefs). */
+  fontStep: number;
+  readingMode: ReadingMode;
+  /** Multiplicador da velocidade da voz sobre a base da trilha. */
+  voiceRate: number;
+  motion: MotionPref;
+  highContrast: boolean;
+  /** Tocar a historinha sozinha ao entrar na etapa de escuta. */
+  autoplayDialogue: boolean;
+  /** Efeitos sonoros de acerto/erro (separado do mudo da voz). */
+  soundEffects: boolean;
+}
+
 export interface AppState {
   version: 2;
   profiles: UserProfile[];
   activeProfileId: string | null;
-  settings: { muted: boolean };
+  settings: {
+    muted: boolean;
+    /** Espelho das preferências do último perfil ativo (tela de perfis). */
+    prefs: Prefs;
+    prefsUpdatedAt: number;
+  };
 }
 
 // ---------- Conteúdo v2 (micro-histórias) ----------

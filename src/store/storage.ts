@@ -1,6 +1,7 @@
 import type { AppState, UserProfile } from '../types';
 import { MAX_HEARTS, MAX_HISTORY } from '../lib/rules';
 import { weekKey } from '../lib/dates';
+import { DEFAULT_PREFS, normalizePrefs } from '../lib/prefs';
 
 // Banco local versionado:
 // - v2 grava em `duo-learn:v2`; a chave v1 (`duo-learn:v1`) é só lida na
@@ -16,7 +17,7 @@ export const emptyState = (): AppState => ({
   version: 2,
   profiles: [],
   activeProfileId: null,
-  settings: { muted: false },
+  settings: { muted: false, prefs: { ...DEFAULT_PREFS }, prefsUpdatedAt: 0 },
 });
 
 export interface LoadResult {
@@ -104,7 +105,9 @@ export function parseState(data: unknown): AppState {
   if (!data || typeof data !== 'object' || !Array.isArray((data as AppState).profiles)) {
     throw new Error('Arquivo inválido: não parece um backup do Duo Learn.');
   }
-  const d = data as Partial<AppState> & { settings?: { muted?: boolean } };
+  const d = data as Partial<AppState> & {
+    settings?: { muted?: boolean; prefs?: unknown; prefsUpdatedAt?: number };
+  };
   const raw = (d.profiles ?? []) as Array<Partial<UserProfile> | null>;
   const profiles = raw
     .filter((p): p is Partial<UserProfile> & Pick<UserProfile, 'id' | 'name'> =>
@@ -152,6 +155,7 @@ export function parseState(data: unknown): AppState {
         trainingDay: null,
         unlockedThrough: 0,
         placementScore: null,
+        prefs: { ...DEFAULT_PREFS },
       };
       const merged = { ...base, ...p };
       // Migração v1: quem já jogava não precisa de tutorial nem perde nada.
@@ -167,10 +171,21 @@ export function parseState(data: unknown): AppState {
       merged.completedLevels = merged.completedLevels ?? [];
       merged.badges = merged.badges ?? [];
       merged.reviews = merged.reviews ?? {};
+      // v2.1: preferências por perfil; estado v2.0 ganha os padrões sem perder nada.
+      merged.prefs = normalizePrefs((p as { prefs?: unknown }).prefs);
       return merged;
     });
   const activeProfileId = profiles.some((p) => p.id === d.activeProfileId) ? d.activeProfileId! : null;
-  return { version: 2, profiles, activeProfileId, settings: { muted: d.settings?.muted === true } };
+  return {
+    version: 2,
+    profiles,
+    activeProfileId,
+    settings: {
+      muted: d.settings?.muted === true,
+      prefs: normalizePrefs(d.settings?.prefs),
+      prefsUpdatedAt: typeof d.settings?.prefsUpdatedAt === 'number' ? d.settings.prefsUpdatedAt : 0,
+    },
+  };
 }
 
 export function downloadBackup(state: AppState) {
@@ -279,7 +294,10 @@ export function mergeStatesWithReport(current: AppState, incoming: AppState): Me
       ...current,
       profiles: [...byId.values()],
       activeProfileId: current.activeProfileId ?? incoming.activeProfileId,
-      settings: current.settings,
+      settings:
+        (incoming.settings.prefsUpdatedAt ?? 0) > (current.settings.prefsUpdatedAt ?? 0)
+          ? incoming.settings
+          : current.settings,
     },
     lines,
   };

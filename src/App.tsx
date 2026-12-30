@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Map, Trophy, User, Volume2, VolumeX, X } from 'lucide-react';
-import type { AgeGroup, LessonV2 } from './types';
+import type { LessonV2 } from './types';
 import { useStore } from './store/AppStore';
 import { StatsBar } from './components/StatsBar';
 import { Avatar } from './components/Avatar';
@@ -12,6 +12,7 @@ import { SessionPage } from './pages/SessionPage';
 import { LeaderboardPage } from './pages/LeaderboardPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { APP_VERSION } from './lib/version';
+import { fontPx, resolveReduceMotion, resolveTheme } from './lib/prefs';
 
 type Tab = 'path' | 'ranking' | 'profile';
 type Screen =
@@ -20,8 +21,6 @@ type Screen =
   | { kind: 'session'; mode: 'review' | 'training' }
   | null;
 
-// Fonte base por trilha: 60+ maior (tudo em rem acompanha).
-const FONT_SIZE: Record<AgeGroup, string> = { kids: '17px', teens: '16px', adults: '16px', seniors: '20px' };
 
 const TABS: Array<{ id: Tab; label: string; icon: typeof Map }> = [
   { id: 'path', label: 'Trilha', icon: Map },
@@ -34,10 +33,41 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('path');
   const [screen, setScreen] = useState<Screen>(null);
   const muted = state.settings.muted;
+  // Preferências do perfil ativo; sem perfil, o espelho do aparelho.
+  const prefs = active?.prefs ?? state.settings.prefs;
+  const [systemDark, setSystemDark] = useState(
+    () => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false,
+  );
+  const [systemReduce, setSystemReduce] = useState(
+    () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
+  );
+
+  // "Seguir o aparelho": reage à troca do sistema sem recarregar.
+  useEffect(() => {
+    const dark = window.matchMedia('(prefers-color-scheme: dark)');
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onDark = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    const onMotion = (e: MediaQueryListEvent) => setSystemReduce(e.matches);
+    dark.addEventListener('change', onDark);
+    motion.addEventListener('change', onMotion);
+    return () => {
+      dark.removeEventListener('change', onDark);
+      motion.removeEventListener('change', onMotion);
+    };
+  }, []);
 
   useEffect(() => {
-    document.documentElement.style.fontSize = active ? FONT_SIZE[active.ageGroup] : '';
-  }, [active?.ageGroup]);
+    const root = document.documentElement;
+    const theme = resolveTheme(prefs.theme, systemDark);
+    root.dataset.theme = theme;
+    root.dataset.accent = prefs.accent;
+    root.dataset.contrast = prefs.highContrast ? 'high' : 'normal';
+    root.dataset.motion = resolveReduceMotion(prefs.motion, systemReduce) ? 'reduce' : 'full';
+    root.style.fontSize = `${fontPx(active?.ageGroup ?? null, prefs.fontStep)}px`;
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', theme === 'dark' ? '#0b1220' : '#7c3aed');
+  }, [prefs, systemDark, systemReduce, active?.ageGroup]);
 
   useEffect(() => {
     setTab('path');
