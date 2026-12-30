@@ -22,6 +22,20 @@ import {
   resolveTheme,
 } from '../src/lib/prefs';
 import { chunksById, lessonsFor } from '../src/data/v2';
+import {
+  clampRate,
+  dialoguePitch,
+  friendlyVoiceName,
+  pickDialogueVoices,
+  pickVoice,
+  prepareSpokenText,
+  rankVoices,
+  scoreVoice,
+  splitSpokenChunks,
+  SLOW_RATE_FACTOR,
+  voiceTier,
+  type VoiceLike,
+} from '../src/lib/speech';
 import type { AppState } from '../src/types';
 
 let passed = 0;
@@ -337,6 +351,84 @@ test('preferências salvas sobrevivem ao parse (ida e volta)', () => {
   assert.deepEqual(state.profiles[0].prefs, prefs);
   assert.equal(state.settings.prefs.theme, 'dark');
   assert.equal(state.settings.prefsUpdatedAt, 999);
+});
+
+
+// ---------- Voz/TTS v2.3: ranking, escolha, diálogo, prosódia ----------
+const V = (name: string, lang: string, extra: Partial<VoiceLike> = {}): VoiceLike => ({
+  name,
+  lang,
+  voiceURI: `${name}|${lang}`,
+  ...extra,
+});
+test('ranking: voz natural vence compacta e robótica', () => {
+  const voices = [
+    V('English (United States) Compact', 'en-US'),
+    V('eSpeak English', 'en-US'),
+    V('Microsoft Aria Online (Natural) - English (United States)', 'en-US'),
+    V('Google US English', 'en-US'),
+  ];
+  const ranked = rankVoices(voices);
+  assert.match(ranked[0].name, /Aria/);
+  assert.match(ranked[1].name, /Google/);
+  assert.equal(voiceTier(ranked[0]), 'boa');
+  assert.equal(voiceTier(voices[0]), 'ruim');
+  assert.ok(scoreVoice(V('Samantha', 'en-US')) > scoreVoice(V('Fred', 'en-US')));
+});
+test('ranking: qualidade igual, en-US vence en-GB; natural GB vence básica US', () => {
+  assert.equal(rankVoices([V('Daniel', 'en-GB'), V('Samantha', 'en-US')])[0].name, 'Samantha');
+  assert.equal(
+    rankVoices([V('English (United States)', 'en-US'), V('Microsoft Sonia Online (Natural)', 'en-GB')])[0].name,
+    'Microsoft Sonia Online (Natural)',
+  );
+  // voz que não é inglês nunca entra
+  assert.deepEqual(rankVoices([V('Google português do Brasil', 'pt-BR')]), []);
+});
+test('escolha salva vale; voz que sumiu cai pra automática', () => {
+  const voices = [V('Google US English', 'en-US'), V('Samantha', 'en-US')];
+  assert.equal(pickVoice(voices, 'Samantha|en-US')?.name, 'Samantha');
+  assert.equal(pickVoice(voices, 'VozQueSumiu|en-US')?.name, 'Google US English');
+  assert.equal(pickVoice(voices, null)?.name, 'Google US English');
+  assert.equal(pickVoice([], null), null);
+  assert.equal(normalizePrefs({ voiceURI: 'Samantha|en-US' }).voiceURI, 'Samantha|en-US');
+  assert.equal(normalizePrefs({ voiceURI: 42 }).voiceURI, null);
+  assert.equal(normalizePrefs({}).voiceURI, null);
+});
+test('diálogo: duas vozes boas de gêneros diferentes; sem segunda boa, mesma voz', () => {
+  const pair = pickDialogueVoices(
+    [V('Microsoft Aria Online (Natural)', 'en-US'), V('Microsoft Guy Online (Natural)', 'en-US'), V('Samantha', 'en-US')],
+    null,
+  );
+  assert.match(pair.a!.name, /Aria/);
+  assert.match(pair.b!.name, /Guy/);
+  const solo = pickDialogueVoices([V('Samantha', 'en-US'), V('English Compact', 'en-US')], null);
+  assert.equal(solo.a?.name, 'Samantha');
+  assert.equal(solo.b?.name, 'Samantha');
+  // escolha salva vira o falante A
+  const saved = pickDialogueVoices([V('Google US English', 'en-US'), V('Daniel', 'en-GB')], 'Daniel|en-GB');
+  assert.equal(saved.a?.name, 'Daniel');
+  assert.equal(saved.b?.name, 'Google US English');
+});
+test('prosódia: pitch sutil, devagar 0.7x, taxa com piso/teto', () => {
+  assert.ok(Math.abs(dialoguePitch('a') - 1) <= 0.05);
+  assert.ok(Math.abs(dialoguePitch('b') - 1) <= 0.05);
+  assert.notEqual(dialoguePitch('a'), dialoguePitch('b'));
+  assert.equal(SLOW_RATE_FACTOR, 0.7);
+  assert.equal(clampRate(0.3), 0.55);
+  assert.equal(clampRate(2), 1.3);
+  assert.equal(clampRate(0.95), 0.95);
+});
+test('texto falado: pontuação garantida, abreviação aberta, frase longa quebrada', () => {
+  assert.equal(prepareSpokenText('How much is it'), 'How much is it.');
+  assert.equal(prepareSpokenText('How much is it?'), 'How much is it?');
+  assert.equal(prepareSpokenText('Mr. Smith is here'), 'Mister Smith is here.');
+  const chunks = splitSpokenChunks(
+    'I would like a cheese sandwich and an orange juice, please, and could you also bring some water for my friend?',
+  );
+  assert.ok(chunks.length >= 2);
+  assert.deepEqual(splitSpokenChunks(''), []);
+  assert.equal(friendlyVoiceName(V('Microsoft Aria Online (Natural) - English (United States)', 'en-US')), 'Aria (natural)');
+  assert.equal(friendlyVoiceName(V('Google US English', 'en-US')), 'Google — inglês dos EUA');
 });
 
 console.log(`\n${passed} testes passaram${process.exitCode ? ' (com falhas acima)' : ' ✔'}`);

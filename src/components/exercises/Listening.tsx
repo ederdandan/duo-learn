@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Snail, Volume2 } from 'lucide-react';
 import type { ListeningExercise } from '../../types';
-import { speak } from '../../lib/speech';
+import { speak, SLOW_RATE_FACTOR } from '../../lib/speech';
 import { typedMatches } from '../../lib/validation';
 import type { ExerciseProps } from './shared';
 
@@ -25,7 +25,7 @@ export function Listening({ exercise, ttsRate, locked, onReady }: ExerciseProps<
           <Volume2 className="size-8" />
         </button>
         <button
-          onClick={() => speak(exercise.phrase, ttsRate * 0.6)}
+          onClick={() => speak(exercise.phrase, ttsRate * SLOW_RATE_FACTOR)}
           className="rounded-2xl border-b-4 border-sky-700 bg-sky-500 p-5 text-white hover:bg-sky-400"
           aria-label="Ouvir devagar"
         >

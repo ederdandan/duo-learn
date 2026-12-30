@@ -212,3 +212,81 @@ tinta dentro do tema Livro e foi retestada nos prints.
 
 Sem prova (só o celular do Eder confirma): TTS real com destaque da fala,
 microfone, iOS e atualização por cima da v2.1.0 instalada.
+
+## v2.3.0 — áudio/TTS menos robótico (30/12/2026)
+
+Feedback real do Eder no aparelho: "Não gostei muito do áudio... está muito
+robótico e não dá pra entender direito". Causas no código: a seleção pegava
+a primeira voz en-US da lista (sem esperar `voiceschanged` nem ranquear
+qualidade), o diálogo distorcia a mesma voz com pitch 1.15/0.85 e o
+"devagar" era 0.6× (robô em câmera lenta). O que mudou:
+
+- **Ranking de vozes por qualidade** (`scoreVoice`/`rankVoices` puros e
+  testados): natural/neural/premium/enhanced e vozes conhecidas boas
+  (Google US English, Microsoft Aria/Jenny/Guy/Ana, Samantha, Karen, Daniel,
+  Moira, Tessa…) vencem; compact/robotic/espeak e vozes de brincadeira vão
+  pro fim. Qualidade manda mais que sotaque (natural britânica > compacta
+  americana); em qualidade igual, en-US vence. A lista é vigiada desde a
+  abertura (`voiceschanged`) e a fala espera um instante se a lista ainda
+  não chegou, em vez de fixar voz ruim ou cair na padrão do aparelho.
+- **Ajustes → Voz em inglês** (Perfil → Ajustes): "Automática (melhor do
+  aparelho)" mostrando qual voz está usando, ou escolha manual entre as
+  vozes em inglês do aparelho, cada uma com botão de exemplo
+  ("Hi! Let's learn English together.") — o exemplo toca mesmo com o som
+  desligado, porque é pedido explícito. Escolha por perfil, persistida;
+  se a voz sumir (troca de aparelho), volta pra automática com aviso.
+- **Diálogo com dois falantes de verdade**: havendo 2+ vozes boas, A e B
+  usam vozes diferentes (preferência por gêneros diferentes pelo nome);
+  com uma só, mesma voz com pitch sutil 1.03/0.97 (antes 1.15/0.85).
+  Pausa natural de 380 ms entre falas, pontuação garantida no texto falado
+  e frase longa quebrada em trechos com respiro.
+- **Prosódia**: "devagar" 0.7× (antes 0.6×); taxas base revisadas
+  (crianças 0.92, adolescentes 0.98, adultos 0.95, 60+ 0.82 — 0.75 soava
+  arrastado); taxa final com piso 0,55 e teto 1,3 mesmo combinando ajustes;
+  volume máximo. Áudio de resposta continua só depois de responder.
+- **Orientação honesta**: se o aparelho só tem voz básica/robótica (ou
+  nenhuma em inglês), os Ajustes de Voz mostram aviso em português com o
+  caminho pra baixar voz de qualidade no Android (Configurações →
+  Acessibilidade/Idiomas → Saída de texto para voz → Serviços de fala do
+  Google → inglês dos EUA) e no iPhone (Ajustes → Acessibilidade →
+  Conteúdo falado → Vozes → Premium/Aprimorada). Sem link externo.
+
+Testes: 32 testes de regra (6 novos de voz: ranking natural > compacta,
+en-US em empate, escolha salva/sumida, par de vozes do diálogo, pitch
+sutil/devagar 0,7×, texto falado); novo `scripts/playtest-voice.mjs` com
+23 verificações e `speechSynthesis` falso controlável — só voz compacta
+mostra aviso, `voiceschanged` trazendo vozes boas troca a automática pra
+Aria, exemplo toca na voz certa, escolha persiste após recarregar, diálogo
+com duas vozes e pitch 0.97/1.03, voz salva sumida cai pra automática com
+aviso, nenhuma voz em inglês orienta baixar, mudo continua mudo na lição
+mas o exemplo nos Ajustes toca; screenshots da folha de Voz olhadas.
+Regressão: playtest das 4 trilhas, playtest de preferências (34), tema
+Livro (28) e bateria de 26 sessões 26/26.
+
+Defeitos achados e corrigidos no caminho: a folha de Voz tinha entrado
+dentro do título da folha de Ajustes (botão fechar sobreposto) — estrutura
+corrigida; empate de ranking dependia da ordem da lista do aparelho —
+desempate determinístico por nome; `refreshVoices` notificava sem mudança
+(risco de re-render em laço sem vozes) — só notifica quando a lista muda.
+
+### Áudios pré-gravados: avaliação (não implementado)
+
+Se a voz do aparelho continuar ruim depois desta versão, o próximo passo é
+pré-gravar o núcleo. Medido no conteúdo atual: 431 falas de diálogo (418
+únicas, ~2.121 palavras ≈ 16 min falados), 320 frases de exercício, 80
+exemplos de produção e 240 chunks — 813 textos únicos no total (~4.144
+palavras ≈ 32 min). Em Opus mono a 32 kbps, o diálogo inteiro daria
+~4 MB e tudo ~8 MB (MP3 64 kbps dobra). Isso cabe no PWA offline se for
+baixado sob demanda por trilha (~1–2 MB cada) em vez de embutido no bundle.
+Limites: o banco antigo (360 perguntas) e o treino sob demanda geram
+frases sem fim — esses continuariam no TTS do aparelho; e gerar o áudio
+com TTS comercial exige conferir a licença de redistribuição do provedor
+(voz humana gravada evita isso, mas custa produção). Recomendação: só
+partir pra isso se, com a v2.3.0 e uma voz natural baixada, o ouvido do
+Eder ainda reprovar.
+
+Sem prova (só o ouvido do Eder confirma): se a voz escolhida automaticamente
+no aparelho dele é a clara, se os dois falantes se distinguem bem, o
+microfone e o iOS. A qualidade final depende das vozes instaladas no
+celular — o app agora escolhe a melhor que houver e ensina a baixar uma
+melhor, mas não inventa voz humana onde o aparelho não tem.

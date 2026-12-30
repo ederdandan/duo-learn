@@ -3,7 +3,7 @@ import type { AppState, Prefs, UserProfile } from '../types';
 import { KEY_V2, loadState, mergeStates, parseState, saveState } from './storage';
 import { refreshProfile } from '../lib/rules';
 import { ensureQuests } from '../lib/quests';
-import { setMuted, setVoiceRateMultiplier } from '../lib/speech';
+import { initSpeechVoices, setMuted, setPreferredVoice, setVoiceRateMultiplier } from '../lib/speech';
 import { setSoundEffects } from '../lib/sounds';
 
 interface Store {
@@ -48,9 +48,14 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const activePrefs =
     state.profiles.find((p) => p.id === state.activeProfileId)?.prefs ?? state.settings.prefs;
   useEffect(() => {
+    initSpeechVoices(); // lista de vozes carrega cedo, antes da primeira lição
+  }, []);
+
+  useEffect(() => {
     setVoiceRateMultiplier(activePrefs.voiceRate);
+    setPreferredVoice(activePrefs.voiceURI ?? null);
     setSoundEffects(activePrefs.soundEffects);
-  }, [activePrefs.voiceRate, activePrefs.soundEffects]);
+  }, [activePrefs.voiceRate, activePrefs.voiceURI, activePrefs.soundEffects]);
 
   useEffect(() => {
     const serialized = JSON.stringify(state);

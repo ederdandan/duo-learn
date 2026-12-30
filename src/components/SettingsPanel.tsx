@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Check, ChevronRight, Minus, Plus, X } from 'lucide-react';
+import { Check, ChevronRight, Minus, Play, Plus, X } from 'lucide-react';
 import { useStore } from '../store/AppStore';
 import {
   ACCENT_OPTIONS,
@@ -11,18 +11,32 @@ import {
   voiceRateLabel,
 } from '../lib/prefs';
 import { isStandalone } from '../lib/pwa';
+import {
+  friendlyVoiceName,
+  speakSample,
+  stopSpeaking,
+  subscribeVoices,
+  voiceId,
+  voiceLangLabel,
+  voiceStatus,
+  voiceTier,
+  type VoiceTier,
+} from '../lib/speech';
 import type { Prefs } from '../types';
 
 // Ajustes em seções (padrão da família de apps do Eder): cada linha mostra
 // o valor atual e abre uma folha com uma escolha por vez. Preferências são
 // por perfil — cada pessoa da família tem as suas no mesmo aparelho.
 
-type Sheet = 'theme' | 'accent' | 'reading' | 'voice' | 'motion' | null;
+type Sheet = 'theme' | 'accent' | 'reading' | 'voice' | 'voiceChoice' | 'motion' | null;
 
 export function SettingsPanel() {
   const { active, state, updatePrefs, setMutedSetting, updateActive } = useStore();
   const [sheet, setSheet] = useState<Sheet>(null);
   const [online, setOnline] = useState(() => navigator.onLine);
+  const [, setVoicesTick] = useState(0);
+  // A lista de vozes do aparelho pode chegar depois (voiceschanged).
+  useEffect(() => subscribeVoices(() => setVoicesTick((t) => t + 1)), []);
   const prefs: Prefs = active?.prefs ?? state.settings.prefs;
 
   useEffect(() => {
@@ -42,6 +56,14 @@ export function SettingsPanel() {
   const accentLabel = ACCENT_OPTIONS.find((o) => o.id === prefs.accent)?.label;
   const readingLabel = READING_OPTIONS.find((o) => o.id === prefs.readingMode)?.label;
   const motionLabel = MOTION_OPTIONS.find((o) => o.id === prefs.motion)?.label;
+  const voices = voiceStatus();
+  const voiceChoiceLabel = prefs.voiceURI
+    ? voices.savedMissing
+      ? 'Automática'
+      : voices.chosen
+        ? friendlyVoiceName(voices.chosen)
+        : 'Automática'
+    : 'Automática';
 
   return (
     <div className="space-y-6">
@@ -93,6 +115,7 @@ export function SettingsPanel() {
 
       <Section title="📖 Leitura e voz" hint="Como a historinha e os textos aparecem para você.">
         <Row label="Modo de leitura" value={readingLabel} onClick={() => setSheet('reading')} />
+        <Row label="Voz em inglês" value={voiceChoiceLabel} onClick={() => setSheet('voiceChoice')} />
         <Row label="Velocidade da voz" value={voiceRateLabel(prefs.voiceRate)} onClick={() => setSheet('voice')} />
         <Toggle
           label="Tocar a historinha sozinha"
@@ -144,10 +167,11 @@ export function SettingsPanel() {
                 {sheet === 'accent' && 'Cor de destaque'}
                 {sheet === 'reading' && 'Modo de leitura'}
                 {sheet === 'voice' && 'Velocidade da voz'}
+                {sheet === 'voiceChoice' && 'Voz em inglês'}
                 {sheet === 'motion' && 'Animações'}
               </h3>
               <button
-                onClick={() => setSheet(null)}
+                onClick={() => { stopSpeaking(); setSheet(null); }}
                 aria-label="Fechar"
                 className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border-2 border-slate-200 hover:bg-slate-50"
               >
@@ -206,6 +230,12 @@ export function SettingsPanel() {
                     }}
                   />
                 ))}
+              {sheet === 'voiceChoice' && (
+                <VoiceChoiceSheet
+                  selectedId={prefs.voiceURI}
+                  onSelect={(id) => updatePrefs({ voiceURI: id })}
+                />
+              )}
               {sheet === 'motion' &&
                 MOTION_OPTIONS.map((o) => (
                   <Option
@@ -344,5 +374,126 @@ function Option({
       </span>
       {selected && <Check className="size-6 shrink-0 text-brand-600" aria-hidden />}
     </button>
+  );
+}
+
+const TIER_LABEL: Record<VoiceTier, string> = {
+  boa: 'voz clara',
+  basica: 'voz do aparelho',
+  ruim: 'pode soar robótica',
+};
+
+/**
+ * Escolha da voz em inglês: automática (melhor do aparelho) ou uma voz
+ * específica, com exemplo pra ouvir antes de decidir. Se o aparelho só
+ * tiver voz básica/robótica, orienta baixar uma voz melhor — sem jargão.
+ */
+function VoiceChoiceSheet({
+  selectedId,
+  onSelect,
+}: {
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+}) {
+  const status = voiceStatus();
+  const { voices, chosen, savedMissing, lowQualityOnly } = status;
+  return (
+    <div className="space-y-2">
+      <p className="text-sm text-slate-500">
+        Toque no ▶ para ouvir um exemplo de cada voz e escolha a que você entende melhor. Vale para este
+        perfil, neste aparelho.
+      </p>
+      <VoiceOption
+        label="Automática (melhor do aparelho)"
+        hint={chosen ? `Agora usando: ${friendlyVoiceName(chosen)} · ${voiceLangLabel(chosen)}` : 'Nenhuma voz em inglês encontrada'}
+        selected={!selectedId}
+        onSelect={() => onSelect(null)}
+        onSample={() => speakSample(chosen)}
+        sampleLabel="Ouvir exemplo da voz automática"
+      />
+      {savedMissing && (
+        <p className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-3 text-sm font-bold text-amber-800">
+          A voz que você tinha escolhido não está neste aparelho, então voltamos para a automática.
+        </p>
+      )}
+      {voices.map((v) => (
+        <VoiceOption
+          key={voiceId(v)}
+          label={friendlyVoiceName(v)}
+          hint={`${voiceLangLabel(v)} · ${TIER_LABEL[voiceTier(v)]}`}
+          selected={selectedId === voiceId(v)}
+          onSelect={() => onSelect(voiceId(v))}
+          onSample={() => speakSample(v)}
+          sampleLabel={`Ouvir exemplo da voz ${friendlyVoiceName(v)}`}
+        />
+      ))}
+      {lowQualityOnly && (
+        <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 text-amber-900">
+          <p className="font-extrabold">
+            {voices.length
+              ? 'Este aparelho só tem voz básica em inglês — por isso pode soar robótica.'
+              : 'Não encontrei nenhuma voz em inglês neste aparelho.'}
+          </p>
+          <p className="mt-2 text-sm leading-relaxed">
+            Dá pra baixar uma voz melhor, de graça, nas configurações do celular (precisa de internet uma
+            vez; depois funciona offline):
+          </p>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed">
+            <li>
+              <b>Android:</b> Configurações → Acessibilidade (ou Idiomas) → Saída de texto para voz →
+              Serviços de fala do Google → baixar a voz em <b>inglês dos Estados Unidos</b>. Depois volte
+              aqui e escolha a voz nova.
+            </li>
+            <li>
+              <b>iPhone:</b> Ajustes → Acessibilidade → Conteúdo falado → Vozes → Inglês → baixe uma voz
+              marcada como <b>Premium</b> ou <b>Aprimorada</b>.
+            </li>
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function VoiceOption({
+  label,
+  hint,
+  selected,
+  onSelect,
+  onSample,
+  sampleLabel,
+}: {
+  label: string;
+  hint: string;
+  selected: boolean;
+  onSelect: () => void;
+  onSample: () => void;
+  sampleLabel: string;
+}) {
+  return (
+    <div
+      className={`flex min-h-14 items-stretch gap-2 rounded-2xl border-2 p-2 transition ${
+        selected ? 'border-brand-500 bg-brand-50' : 'border-slate-200'
+      }`}
+    >
+      <button
+        onClick={onSelect}
+        aria-pressed={selected}
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1 text-left hover:bg-slate-50"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block font-extrabold">{label}</span>
+          <span className="block text-sm text-slate-500">{hint}</span>
+        </span>
+        {selected && <Check className="size-6 shrink-0 text-brand-600" aria-hidden />}
+      </button>
+      <button
+        onClick={onSample}
+        aria-label={sampleLabel}
+        className="flex min-h-11 min-w-11 shrink-0 items-center justify-center self-center rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50"
+      >
+        <Play className="size-5" aria-hidden />
+      </button>
+    </div>
   );
 }

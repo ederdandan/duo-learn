@@ -239,6 +239,8 @@ export interface Prefs {
   readingMode: ReadingMode;
   /** Multiplicador da velocidade da voz sobre a base da trilha. */
   voiceRate: number;
+  /** Voz em inglês escolhida (voiceURI/id); null = automática, melhor do aparelho. */
+  voiceURI: string | null;
   motion: MotionPref;
   highContrast: boolean;
   /** Tocar a historinha sozinha ao entrar na etapa de escuta. */

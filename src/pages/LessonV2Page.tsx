@@ -13,7 +13,7 @@ import {
 } from '../lib/rules';
 import { sounds } from '../lib/sounds';
 import { newlyCompleted, questsAfterAnswer, questsAfterLesson, type Quest } from '../lib/quests';
-import { canRecognize, listenOnce, speak, speakDialogue, stopSpeaking } from '../lib/speech';
+import { canRecognize, listenOnce, speak, speakDialogue, speakDialogueLine, stopSpeaking } from '../lib/speech';
 import { checkProduction, type ChecklistResult } from '../lib/validation';
 import { Button } from '../components/Button';
 import { ExerciseV2View } from '../components/ExerciseV2';
@@ -418,7 +418,7 @@ export function LessonV2Page({ lesson, practice, onExit }: Props) {
                       } ${highlight ? 'border-brand-500 bg-brand-100 ring-4 ring-brand-500/40' : playingLine === i ? 'ring-4 ring-brand-500/30' : ''}`}
                     >
                       <button
-                        onClick={() => speak(line.en, ttsRate, line.speaker === 'a' ? 1.15 : 0.85)}
+                        onClick={() => speakDialogueLine(line, ttsRate)}
                         aria-label={`Ouvir a fala de ${line.name}: ${line.en}`}
                         className="block w-full text-left"
                       >

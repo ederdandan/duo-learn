@@ -148,7 +148,7 @@ for (const track of TRACKS) {
     await page.getByRole('button', { name: /Perfil/ }).click();
     await page.waitForTimeout(300);
     const profile = await page.locator('main').innerText();
-    if (!profile.includes('2.2.0')) problems.push('perfil sem versão 2.2.0');
+    if (!profile.includes('2.3.0')) problems.push('perfil sem versão 2.3.0');
     if (!profile.toLowerCase().includes('buscar atualização')) problems.push('perfil sem botão de atualização');
     await shot(page, 'adults-perfil');
   }

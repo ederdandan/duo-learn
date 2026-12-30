@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Mic, Snail, Square, Volume2 } from 'lucide-react';
 import type { ExerciseV2 as ExerciseV2Type } from '../types';
-import { canRecognize, isMuted, listenOnce, speak } from '../lib/speech';
+import { canRecognize, isMuted, listenOnce, speak, SLOW_RATE_FACTOR } from '../lib/speech';
 import { normalize, speechMatchesAny, typedMatchesAny } from '../lib/validation';
 import { shuffle } from './exercises/shared';
 
@@ -233,7 +233,7 @@ function ListenWrite({
             <Volume2 className="size-8" />
           </button>
           <button
-            onClick={() => speak(exercise.phraseEn, ttsRate * 0.6)}
+            onClick={() => speak(exercise.phraseEn, ttsRate * SLOW_RATE_FACTOR)}
             aria-label="Ouvir devagar"
             className="min-h-14 min-w-14 rounded-2xl border-b-4 border-sky-700 bg-sky-500 p-5 text-white hover:bg-sky-400"
           >

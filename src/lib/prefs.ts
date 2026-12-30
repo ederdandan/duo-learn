@@ -10,6 +10,7 @@ export const DEFAULT_PREFS: Prefs = {
   fontStep: 1,
   readingMode: 'bilingual',
   voiceRate: 1,
+  voiceURI: null,
   motion: 'system',
   highContrast: false,
   autoplayDialogue: false,
@@ -114,6 +115,8 @@ export function normalizePrefs(raw: unknown): Prefs {
       DEFAULT_PREFS.readingMode,
     ),
     voiceRate: voice,
+    voiceURI:
+      typeof p.voiceURI === 'string' && p.voiceURI.trim() && p.voiceURI.length <= 300 ? p.voiceURI : null,
     motion: oneOf(p.motion, ['system', 'reduce', 'full'] as const, DEFAULT_PREFS.motion),
     highContrast: p.highContrast === true,
     autoplayDialogue: p.autoplayDialogue === true,

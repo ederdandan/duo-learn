@@ -21,10 +21,10 @@ export const INACTIVITY_DAYS = 5;
 export const MAX_HISTORY = 200;
 
 export const AGE_GROUPS: Record<AgeGroup, { label: string; emoji: string; ttsRate: number; hint: string }> = {
-  kids: { label: 'Crianças', emoji: '🧒', ttsRate: 0.9, hint: 'Escola, família e brincadeira' },
-  teens: { label: 'Adolescentes', emoji: '🎧', ttsRate: 1, hint: 'Música, amigos e celular' },
+  kids: { label: 'Crianças', emoji: '🧒', ttsRate: 0.92, hint: 'Escola, família e brincadeira' },
+  teens: { label: 'Adolescentes', emoji: '🎧', ttsRate: 0.98, hint: 'Música, amigos e celular' },
   adults: { label: 'Adultos', emoji: '🧑', ttsRate: 0.95, hint: 'Vida real: comida, viagem, trabalho' },
-  seniors: { label: '60+', emoji: '🧓', ttsRate: 0.75, hint: 'Saúde e família, letra grande e voz lenta' },
+  seniors: { label: '60+', emoji: '🧓', ttsRate: 0.82, hint: 'Saúde e família, letra grande e voz lenta' },
 };
 
 export const LEVELS: Record<CefrLevel, { label: string; hint: string }> = {
