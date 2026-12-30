@@ -1,11 +1,15 @@
 import { LogOut, Snowflake, Trash2 } from 'lucide-react';
-import type { AgeGroup } from '../types';
+import { useState } from 'react';
+import type { AgeGroup, CefrLevel } from '../types';
 import { useStore } from '../store/AppStore';
-import { trackLevels } from '../data/curriculum';
+import { lessonsFor, levelsWithContent } from '../data/v2';
+import { APP_VERSION } from '../lib/version';
+import { checkForUpdate } from '../lib/pwa';
 import type { HistoryEntry } from '../types';
 import {
   AGE_GROUPS,
   BADGES,
+  LEVELS,
   MAX_STREAK_FREEZES,
   STREAK_FREEZE_COST,
   buyStreakFreeze,
@@ -26,8 +30,12 @@ export function ProfilePage() {
   if (!active) return null;
 
   const canBuy = active.xp >= STREAK_FREEZE_COST && active.streakFreezes < MAX_STREAK_FREEZES;
-  const levels = trackLevels(active.ageGroup);
-  const progress = Math.round((levels.filter((l) => active.completedLevels.includes(l.id)).length / levels.length) * 100);
+  const lessons = lessonsFor(active.ageGroup);
+  const progress = lessons.length
+    ? Math.round((lessons.filter((l) => active.completedLessons.includes(l.id)).length / lessons.length) * 100)
+    : 0;
+  const [nameDraft, setNameDraft] = useState(active.name);
+  const [updateMsg, setUpdateMsg] = useState<string | null>(null);
   const totalAnswers = active.answers.correct + active.answers.wrong;
   const accuracy = totalAnswers ? Math.round((active.answers.correct / totalAnswers) * 100) : 0;
 
@@ -39,11 +47,30 @@ export function ProfilePage() {
     <div className="space-y-6">
       <div className="flex items-center gap-4">
         <Avatar profile={active} size="xl" />
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-extrabold">{active.name}</h1>
           <p className="mb-2 text-slate-500">
-            {AGE_GROUPS[active.ageGroup].emoji} Modo {AGE_GROUPS[active.ageGroup].label}
+            {AGE_GROUPS[active.ageGroup].emoji} Trilha {AGE_GROUPS[active.ageGroup].label} · {LEVELS[active.level].label}
+            {active.guest ? ' · visitante' : ''}
           </p>
+          <form
+            className="mb-2 flex flex-col gap-2 sm:flex-row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (nameDraft.trim()) updateActive((p) => ({ ...p, name: nameDraft.trim(), guest: false }));
+            }}
+          >
+            <input
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value)}
+              maxLength={20}
+              aria-label="Seu nome"
+              className="min-h-11 w-full min-w-0 flex-1 rounded-xl border-2 border-slate-200 px-3 font-bold outline-none focus:border-brand-500"
+            />
+            <Button type="submit" variant="secondary" className="min-h-11">
+              Salvar nome
+            </Button>
+          </form>
           <PhotoPicker photo={active.photo} onChange={(photo) => updateActive((p) => ({ ...p, photo }))} />
         </div>
       </div>
@@ -70,7 +97,7 @@ export function ProfilePage() {
             <button
               key={g}
               onClick={() => updateActive((p) => ({ ...p, dailyGoal: g }))}
-              className={`rounded-2xl border-2 border-b-4 p-2 text-center transition ${
+              className={`min-h-14 rounded-2xl border-2 border-b-4 p-2 text-center transition ${
                 dailyGoal(active) === g ? 'border-emerald-400 bg-emerald-50 text-emerald-700' : 'border-slate-200 hover:bg-slate-50'
               }`}
             >
@@ -85,7 +112,7 @@ export function ProfilePage() {
         <h2 className="mb-1 text-lg font-extrabold">❤️ Erros permitidos</h2>
         <p className="mb-3 text-sm text-slate-500">
           Quantos erros você pode cometer antes de pausar as lições novas. Cada erro gasta um coração, e eles voltam
-          com o tempo. Hoje: <b>{maxHearts(active)}</b>.
+          com o tempo (1 a cada 30 min). Aumentar o limite não enche na hora. Hoje: <b>{maxHearts(active)}</b>.
         </p>
         <HeartsPicker value={maxHearts(active)} onChange={(v) => updateActive((p) => setMaxHearts(p, v))} />
       </section>
@@ -130,16 +157,16 @@ export function ProfilePage() {
       </section>
 
       <section className="rounded-3xl border-2 border-slate-200 bg-white p-5">
-        <h2 className="mb-1 text-lg font-extrabold">Modo de estudo</h2>
+        <h2 className="mb-1 text-lg font-extrabold">Trilha e nível</h2>
         <p className="mb-3 text-sm text-slate-500">
-          Cada modo tem a sua própria trilha de 120 perguntas. O progresso de cada uma fica salvo se você trocar.
+          Trilha é a faixa etária (temas e tom); nível é a complexidade. O progresso fica salvo se você trocar.
         </p>
         <div className="flex flex-wrap gap-2">
           {(Object.keys(AGE_GROUPS) as AgeGroup[]).map((g) => (
             <button
               key={g}
               onClick={() => updateActive((p) => ({ ...p, ageGroup: g }))}
-              className={`rounded-xl border-2 px-3 py-2 font-bold ${
+              className={`min-h-11 rounded-xl border-2 px-3 py-2 font-bold ${
                 active.ageGroup === g ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-slate-200'
               }`}
             >
@@ -147,6 +174,26 @@ export function ProfilePage() {
             </button>
           ))}
         </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {(Object.keys(LEVELS) as CefrLevel[]).map((l) => (
+            <button
+              key={l}
+              onClick={() => updateActive((p) => ({ ...p, level: l }))}
+              aria-pressed={active.level === l}
+              className={`min-h-11 rounded-xl border-2 px-3 py-2 font-bold ${
+                active.level === l ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-slate-200'
+              }`}
+            >
+              {LEVELS[l].label}
+              {!levelsWithContent(active.ageGroup).includes(l) ? ' (em breve)' : ''}
+            </button>
+          ))}
+        </div>
+        {active.level !== 'A1' && !levelsWithContent(active.ageGroup).includes(active.level) && (
+          <p className="mt-2 text-sm text-slate-500">
+            O conteúdo {active.level} ainda está em breve — você segue no A1 enquanto isso.
+          </p>
+        )}
       </section>
 
       <section className="rounded-3xl border-2 border-slate-200 bg-white p-5">
@@ -155,9 +202,38 @@ export function ProfilePage() {
           Os dados ficam só neste navegador. Exporte um arquivo para guardar ou levar para outro aparelho.
         </p>
         <div className="flex flex-wrap gap-4 font-bold text-brand-600">
-          <ExportButton className="underline" />
-          <ImportButton className="underline" />
+          <ExportButton className="min-h-11 underline" />
+          <ImportButton className="min-h-11 underline" />
         </div>
+        <p className="mt-2 text-sm text-slate-500">
+          Importar junta os perfis sem apagar progresso mais novo — e mostra o que entrou.
+        </p>
+      </section>
+
+      <section className="rounded-3xl border-2 border-slate-200 bg-white p-5">
+        <h2 className="mb-1 text-lg font-extrabold">Sobre o app</h2>
+        <p className="mb-3 text-sm text-slate-500">
+          Duo Learn versão <b>{APP_VERSION}</b> · sem cadastro, sem anúncios, sem rastreadores. Seus dados ficam
+          só neste aparelho. O microfone precisa de internet; digitar vale o mesmo.
+        </p>
+        <Button
+          variant="secondary"
+          className="min-h-12"
+          onClick={async () => {
+            setUpdateMsg('Procurando atualização…');
+            const r = await checkForUpdate();
+            setUpdateMsg(
+              r === 'current'
+                ? 'Você já está na versão mais nova. ✔'
+                : r === 'updated'
+                  ? 'Atualização encontrada! Recarregando…'
+                  : 'Não deu para conferir agora (sem internet ou sem app instalado). Tente de novo depois.',
+            );
+          }}
+        >
+          Buscar atualização
+        </Button>
+        {updateMsg && <p className="mt-2 text-sm font-bold text-slate-600" aria-live="polite">{updateMsg}</p>}
       </section>
 
       <div className="flex flex-wrap gap-3">
@@ -176,7 +252,8 @@ const KIND = {
   lesson: { icon: '📘', label: 'Lição' },
   practice: { icon: '💪', label: 'Treino' },
   review: { icon: '🔁', label: 'Revisão' },
-  reset: { icon: '⏰', label: 'Etapa reiniciada' },
+  reset: { icon: '⏰', label: 'Pausa' },
+  training: { icon: '✨', label: 'Treino sob demanda' },
 } as const;
 
 function History({ entries }: { entries: HistoryEntry[] }) {

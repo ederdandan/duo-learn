@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Snail, Volume2 } from 'lucide-react';
 import type { ListenChooseExercise } from '../../types';
 import { speak } from '../../lib/speech';
@@ -9,10 +9,7 @@ export function ListenChoose({ exercise, ttsRate, locked, onReady }: ExercisePro
   const options = useMemo(() => shuffle(exercise.options), [exercise]);
   const [picked, setPicked] = useState<number | null>(null);
 
-  useEffect(() => {
-    speak(exercise.speak, ttsRate);
-  }, [exercise, ttsRate]);
-
+  // Sem autoplay: a pessoa toca para ouvir (o áudio é a pergunta, não a resposta).
   function pick(i: number) {
     if (locked) return;
     setPicked(i);
@@ -25,14 +22,14 @@ export function ListenChoose({ exercise, ttsRate, locked, onReady }: ExercisePro
       <div className="flex justify-center gap-3">
         <button
           onClick={() => speak(exercise.speak, ttsRate)}
-          className="rounded-2xl border-b-4 border-sky-700 bg-sky-500 p-5 text-white hover:bg-sky-400"
-          aria-label="Ouvir de novo"
+          className="min-h-14 min-w-14 rounded-2xl border-b-4 border-sky-700 bg-sky-500 p-5 text-white hover:bg-sky-400"
+          aria-label="Ouvir a palavra"
         >
           <Volume2 className="size-10" />
         </button>
         <button
           onClick={() => speak(exercise.speak, ttsRate * 0.6)}
-          className="rounded-2xl border-b-4 border-sky-700 bg-sky-500 p-5 text-white hover:bg-sky-400"
+          className="min-h-14 min-w-14 rounded-2xl border-b-4 border-sky-700 bg-sky-500 p-5 text-white hover:bg-sky-400"
           aria-label="Ouvir devagar"
         >
           <Snail className="size-10" />

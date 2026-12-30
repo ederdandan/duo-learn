@@ -1,5 +1,6 @@
-import type { AgeGroup, HistoryEntry, UserProfile } from '../types';
-import { currentUnit, findLevel, trackLevels, tracks } from '../data/curriculum';
+import type { AgeGroup, CefrLevel, HistoryEntry, UserProfile } from '../types';
+import { findLevel, trackLevels, tracks } from '../data/curriculum';
+import { lessonsFor } from '../data/v2';
 import { daysBetween, todayKey, weekKey } from './dates';
 
 // Regras do jogo em um único lugar, como funções puras (fáceis de testar).
@@ -16,12 +17,19 @@ export const STREAK_FREEZE_COST = 50;
 export const MAX_STREAK_FREEZES = 2;
 /** Dias seguidos sem jogar que fazem a etapa atual recomeçar. */
 export const INACTIVITY_DAYS = 5;
-const MAX_HISTORY = 300;
+export const MAX_HISTORY = 200;
 
 export const AGE_GROUPS: Record<AgeGroup, { label: string; emoji: string; ttsRate: number; hint: string }> = {
-  kids: { label: 'Crianças', emoji: '🧒', ttsRate: 0.9, hint: 'Mais imagens e frases curtas' },
-  adults: { label: 'Adultos', emoji: '🧑', ttsRate: 1, hint: 'Situações práticas e ritmo rápido' },
-  seniors: { label: '60+', emoji: '🧓', ttsRate: 0.75, hint: 'Letras maiores e fala mais lenta' },
+  kids: { label: 'Crianças', emoji: '🧒', ttsRate: 0.9, hint: 'Escola, família e brincadeira' },
+  teens: { label: 'Adolescentes', emoji: '🎧', ttsRate: 1, hint: 'Música, amigos e celular' },
+  adults: { label: 'Adultos', emoji: '🧑', ttsRate: 0.95, hint: 'Vida real: comida, viagem, trabalho' },
+  seniors: { label: '60+', emoji: '🧓', ttsRate: 0.75, hint: 'Saúde e família, letra grande e voz lenta' },
+};
+
+export const LEVELS: Record<CefrLevel, { label: string; hint: string }> = {
+  A1: { label: 'A1 · Começando', hint: 'Frases curtas do dia a dia' },
+  A2: { label: 'A2 · Já me viro', hint: 'Ligo frases e conto o que aconteceu' },
+  B1: { label: 'B1 · Converso', hint: 'Dou opinião e explico o porquê' },
 };
 
 export const BADGES: Record<string, { label: string; icon: string; description: string }> = {
@@ -46,6 +54,7 @@ export function newProfile(
   ageGroup: AgeGroup,
   hearts = MAX_HEARTS,
   photo: string | null = null,
+  opts: { level?: CefrLevel; guest?: boolean; unlockedThrough?: number; placementScore?: number | null } = {},
 ): UserProfile {
   const now = Date.now();
   return {
@@ -79,34 +88,31 @@ export function newProfile(
     mastered: 0,
     quests: null,
     chestsOpened: 0,
+    level: opts.level ?? 'A1',
+    updatedAt: now,
+    completedLessons: [],
+    learnedChunks: [],
+    tutorialSeen: false,
+    guest: opts.guest ?? false,
+    comboDay: null,
+    trainingDay: null,
+    unlockedThrough: opts.unlockedThrough ?? 0,
+    placementScore: opts.placementScore ?? null,
   };
 }
 
 const addHistory = (p: UserProfile, e: HistoryEntry): HistoryEntry[] => [e, ...p.history].slice(0, MAX_HISTORY);
 
-/**
- * Ficou INACTIVITY_DAYS dias ou mais sem jogar → a etapa atual recomeça
- * (as lições dela voltam a ficar pendentes). Etapas já concluídas, XP,
- * conquistas e histórico são mantidos.
- */
+/** Dias sem jogar: NENHUMA punição (60+ e criança de férias não perdem nada).
+ * Só um aviso carinhoso de retomada, uma vez por ausência. */
 export function applyInactivityReset(p: UserProfile, now = Date.now()): UserProfile {
   if (!p.lastActiveDate || p.inactivityResetFor === p.lastActiveDate) return p;
   const missed = daysBetween(p.lastActiveDate, todayKey(new Date(now))) - 1;
   if (missed < INACTIVITY_DAYS) return p;
-
-  const unit = currentUnit(p.ageGroup, p.completedLevels);
-  const unitLevelIds = new Set(unit?.levels.map((l) => l.id) ?? []);
-  const lost = p.completedLevels.filter((id) => unitLevelIds.has(id));
-  const inProgressHere = p.lessonInProgress && unitLevelIds.has(p.lessonInProgress.levelId);
-  const base = { ...p, inactivityResetFor: p.lastActiveDate };
-  if (!unit || (lost.length === 0 && !inProgressHere)) return base;
-
   return {
-    ...base,
-    completedLevels: p.completedLevels.filter((id) => !unitLevelIds.has(id)),
-    lessonInProgress: inProgressHere ? null : p.lessonInProgress,
-    history: addHistory(p, { at: now, kind: 'reset', title: unit.title, xp: 0 }),
-    notice: `Você ficou ${missed} dias sem estudar, então a ${unit.title.split(' · ')[0]} recomeçou. Seu XP, conquistas e etapas anteriores continuam salvos. Bora retomar! 💪`,
+    ...p,
+    inactivityResetFor: p.lastActiveDate,
+    notice: `Que bom te ver de volta! Foram ${missed} dias de pausa e está tudo guardado: XP, lições e conquistas continuam aqui. Retome de onde parou, sem pressa. 💪`,
   };
 }
 
@@ -161,6 +167,12 @@ export interface LessonResult {
   practice: boolean;
   /** Revisão de erros: não conclui lição, recupera 1 coração. */
   review?: boolean;
+  /** Treino sob demanda (recombinação de chunks): XP decrescente no dia. */
+  training?: boolean;
+  /** Lição v2 concluída: entra em completedLessons e os chunks são aprendidos. */
+  lessonV2Id?: string;
+  chunkIds?: string[];
+  title?: string;
 }
 
 export interface LessonReward {
@@ -224,7 +236,14 @@ export function gradeReview(p: UserProfile, exerciseId: string, correct: boolean
 
 /** Itens da trilha atual para revisar, os mais atrasados primeiro. */
 export function reviewQueue(p: UserProfile, now = Date.now()) {
-  const inTrack = new Set(trackLevels(p.ageGroup).flatMap((l) => l.exercises.map((e) => e.id)));
+  const inTrack = new Set([
+    ...trackLevels(p.ageGroup).flatMap((l) => l.exercises.map((e) => e.id)),
+    // Exercícios v2 errados: id "<lessonId>:ex<índice>" ou "<lessonId>:production".
+    ...lessonsFor(p.ageGroup).flatMap((l) => [
+      ...l.exercises.map((_, i) => `${l.id}:ex${i}`),
+      `${l.id}:production`,
+    ]),
+  ]);
   const items = Object.entries(p.reviews).filter(([id]) => inTrack.has(id));
   return {
     due: items
@@ -236,13 +255,24 @@ export function reviewQueue(p: UserProfile, now = Date.now()) {
   };
 }
 
+/** XP do treino sob demanda: retorno decrescente no dia (fecha o farm). */
+export const TRAINING_XP_TABLE = [10, 8, 6, 4, 2, 1];
+export function trainingXpFor(countToday: number): number {
+  return countToday < TRAINING_XP_TABLE.length ? TRAINING_XP_TABLE[countToday] : 0;
+}
+export function trainingCountToday(p: Pick<UserProfile, 'trainingDay'>, now = new Date()) {
+  return p.trainingDay?.date === todayKey(now) ? p.trainingDay.count : 0;
+}
+
 export function completeLesson(p: UserProfile, r: LessonResult): { profile: UserProfile; reward: LessonReward } {
   const today = todayKey();
   const xp = r.review
     ? XP_REVIEW
-    : r.practice
-      ? XP_PRACTICE
-      : XP_PER_LESSON + (r.mistakes === 0 ? XP_PERFECT_BONUS : 0);
+    : r.training
+      ? trainingXpFor(trainingCountToday(p))
+      : r.practice
+        ? XP_PRACTICE
+        : XP_PER_LESSON + (r.mistakes === 0 ? XP_PERFECT_BONUS : 0);
   const goal = dailyGoal(p);
   const dailyBefore = dailyXpToday(p);
   const dailyXp = dailyBefore + xp;
@@ -263,9 +293,16 @@ export function completeLesson(p: UserProfile, r: LessonResult): { profile: User
   }
 
   const completedLevels =
-    r.review || r.practice || p.completedLevels.includes(r.levelId)
+    r.review || r.practice || r.training || !r.levelId || p.completedLevels.includes(r.levelId)
       ? p.completedLevels
       : [...p.completedLevels, r.levelId];
+  const completedLessons =
+    r.lessonV2Id && !r.practice && !p.completedLessons.includes(r.lessonV2Id)
+      ? [...p.completedLessons, r.lessonV2Id]
+      : p.completedLessons;
+  const learnedChunks = r.chunkIds?.length
+    ? [...new Set([...p.learnedChunks, ...r.chunkIds])]
+    : p.learnedChunks;
   const dailyGoalReached = dailyBefore < goal && dailyXp >= goal;
 
   let next: UserProfile = {
@@ -279,13 +316,16 @@ export function completeLesson(p: UserProfile, r: LessonResult): { profile: User
     streakFreezes,
     lastActiveDate: today,
     completedLevels,
+    completedLessons,
+    learnedChunks,
+    trainingDay: r.training ? { date: today, count: trainingCountToday(p) + 1 } : p.trainingDay,
     // Treino e revisão recuperam 1 coração: errar não trava o estudo.
-    hearts: r.practice || r.review ? Math.min(maxHearts(p), p.hearts + 1) : p.hearts,
-    lessonInProgress: r.review ? p.lessonInProgress : null,
+    hearts: r.practice || r.review || r.training ? Math.min(maxHearts(p), p.hearts + 1) : p.hearts,
+    lessonInProgress: r.review || r.training ? p.lessonInProgress : null,
     history: addHistory(p, {
       at: Date.now(),
-      kind: r.review ? 'review' : r.practice ? 'practice' : 'lesson',
-      title: r.review ? 'Revisão de erros' : (findLevel(r.levelId)?.title ?? r.levelId),
+      kind: r.review ? 'review' : r.training ? 'training' : r.practice ? 'practice' : 'lesson',
+      title: r.title ?? (r.review ? 'Revisão de erros' : r.training ? 'Treino sob demanda' : (findLevel(r.levelId)?.title ?? r.levelId)),
       xp,
       mistakes: r.mistakes,
     }),
@@ -301,7 +341,7 @@ export function completeLesson(p: UserProfile, r: LessonResult): { profile: User
 
 function earnedBadges(p: UserProfile, r: LessonResult) {
   const out: string[] = [];
-  if (p.completedLevels.length >= 1) out.push('first_lesson');
+  if (p.completedLevels.length >= 1 || p.completedLessons.length >= 1) out.push('first_lesson');
   if (r.mistakes === 0 && !r.practice && !r.review) out.push('perfect');
   if (r.review) out.push('first_review');
   if (p.goalDays >= 1) out.push('goal_1');
@@ -311,9 +351,11 @@ function earnedBadges(p: UserProfile, r: LessonResult) {
   if (p.streak >= 7) out.push('streak_7');
   if (p.xp >= 100) out.push('xp_100');
   if (p.answers.correct >= 100) out.push('answers_100');
-  const done = (ids: { id: string }[]) => ids.every((l) => p.completedLevels.includes(l.id));
+  const done = (ids: { id: string }[]) => ids.length > 0 && ids.every((l) => p.completedLevels.includes(l.id));
   if (tracks[p.ageGroup].some((u) => done(u.levels))) out.push('unit_1');
-  if (done(trackLevels(p.ageGroup))) out.push('all_levels');
+  const v2 = lessonsFor(p.ageGroup);
+  if (v2.length > 0 && v2.every((l) => p.completedLessons.includes(l.id))) out.push('all_levels');
+  else if (done(trackLevels(p.ageGroup))) out.push('all_levels');
   return out;
 }
 
@@ -328,10 +370,11 @@ export function recordAnswer(p: UserProfile, correct: boolean): UserProfile {
   };
 }
 
-/** Muda os erros permitidos. Aumentar já dá os corações extras; diminuir corta o excedente. */
+/** Muda os erros permitidos. Aumentar o limite NÃO enche na hora (fecha o
+ * truque de recarregar pelos ajustes): os corações novos chegam pela
+ * recarga normal. Diminuir corta o excedente. */
 export function setMaxHearts(p: UserProfile, value: number): UserProfile {
-  const diff = value - maxHearts(p);
-  return { ...p, maxHearts: value, hearts: Math.max(0, Math.min(value, p.hearts + Math.max(0, diff))) };
+  return { ...p, maxHearts: value, hearts: Math.min(value, p.hearts) };
 }
 
 export function buyStreakFreeze(p: UserProfile): UserProfile | null {

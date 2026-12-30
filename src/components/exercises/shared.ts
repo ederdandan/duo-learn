@@ -40,3 +40,15 @@ export function shuffle<T>(arr: T[]): T[] {
   }
   return a;
 }
+
+/** Texto em inglês para ouvir DEPOIS de responder (nunca antes). */
+export function spokenAnswer(e: Exercise): string {
+  switch (e.type) {
+    case 'multiple-choice':
+      return e.speak ?? e.options.find((o) => o.correct)?.text ?? '';
+    case 'match-pairs':
+      return e.pairs.map(([en]) => en).join('. ');
+    default:
+      return correctAnswer(e);
+  }
+}

@@ -1,7 +1,12 @@
 # 🏡 Duo Learn · Inglês em Família
 
-Mini plataforma gamificada para a família aprender inglês junta — crianças, adultos e 60+ —
+Mini plataforma gamificada para a família aprender inglês junta — crianças, adolescentes, adultos e 60+ —
 rodando 100% no navegador (sem backend, sem APIs pagas) e hospedada no GitHub Pages.
+
+> **v2.0.0** — lições em micro-histórias (ouvir → praticar → micro-dica → produzir) em 4 trilhas × nível A1
+> (A2/B1 em breve), banco de revisão com as 360 perguntas da v1, treino sob demanda a partir dos blocos
+> aprendidos, nivelamento curto, banco local versionado com migração da v1, sem rastreadores nem fonte externa.
+> Conteúdo v2 em `src/data/v2/{kids,teens,adults,seniors}.ts` (`export const lessons: LessonV2[]`).
 
 > 📘 **Para continuar o desenvolvimento (pessoas ou IAs):** leia [`docs/SPEC.md`](docs/SPEC.md) — arquitetura, modelos de dados, regras do jogo, armadilhas conhecidas e backlog.
 
@@ -11,7 +16,9 @@ rodando 100% no navegador (sem backend, sem APIs pagas) e hospedada no GitHub Pa
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm run build    # gera dist/ (o que vai para o GitHub Pages)
+npm test         # testes de regra (validação, migração, merge, missões, gerador)
+npm run build    # valida o conteúdo (check:content) e gera dist/ (GitHub Pages)
+node scripts/playtest.mjs  # playtest headless com screenshots em shots/ (precisa do preview no ar)
 ```
 
 > O reconhecimento de voz funciona melhor no **Chrome/Edge** e exige `localhost` ou HTTPS.

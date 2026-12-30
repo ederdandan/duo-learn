@@ -1,13 +1,14 @@
 {
   "name": "duo-learn",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Mini plataforma gamificada para a família aprender inglês junta",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && npm run check:content && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "check:content": "esbuild scripts/check-content.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/check-content.mjs && node node_modules/.cache/check-content.mjs"
+    "check:content": "esbuild scripts/check-content.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/check-content.mjs && node node_modules/.cache/check-content.mjs",
+    "test": "esbuild scripts/run-tests.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/run-tests.mjs && node node_modules/.cache/run-tests.mjs"
   },
   "repository": {
     "type": "git",
@@ -31,6 +32,7 @@
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^4.7.0",
+    "playwright-core": "^1.66.1",
     "tailwindcss": "^4.3.4",
     "typescript": "5.6",
     "vite": "^6.4.5"

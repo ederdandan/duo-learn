@@ -1,18 +1,17 @@
-// Service worker do Duo Learn: deixa o app funcionar offline.
-// - Página (index.html): rede primeiro, cache se estiver offline → sempre pega a versão nova quando há internet.
-// - Arquivos /assets/ (têm hash no nome, nunca mudam): cache primeiro.
-// - Fontes do Google: cache, atualizando em segundo plano.
+// Service worker do Duo Learn v2: offline do núcleo, sem misturar versão
+// velha com nova e sem nenhum serviço externo (sem fonte, sem rastreador).
+// - Navegação: rede primeiro com timeout curto; offline/lento → cache.
+// - Assets /assets/ (hash no nome): cache primeiro.
+// - Ao ativar versão nova, apaga caches antigos e assume as abas.
 
-const CACHE = 'duo-learn-v2';
+const CACHE = 'duo-learn-v2.0.0';
 const MATCH = { ignoreVary: true, ignoreSearch: false };
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
-/** Lista os arquivos /assets/ citados no index.html. */
 function assetsIn(html) {
-  return [...html.matchAll(/(?:src|href)="\.?\/?(assets\/[^"]+)"/g)].map((m) => new URL(m[1], self.registration.scope).href);
+  return [...html.matchAll(/(?:src|href)="\.\/?(assets\/[^"]+)"/g)].map((m) => new URL(m[1], self.registration.scope).href);
 }
 
-/** Guarda o index.html novo + os assets dele, e apaga assets de versões antigas. */
 async function cacheIndex(cache, response) {
   const html = await response.clone().text();
   const assets = assetsIn(html);
@@ -56,44 +55,43 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return; // nada externo é buscado/cacheado
 
   if (req.mode === 'navigate') {
     event.respondWith(
       (async () => {
         const cache = await caches.open(CACHE);
+        const cachedIndex = () => cache.match(new URL('./index.html', self.registration.scope).href, MATCH);
         try {
-          const fresh = await fetch(req);
-          if (fresh.ok) event.waitUntil(cacheIndex(cache, fresh.clone()));
-          return fresh;
+          const fresh = await Promise.race([
+            fetch(req),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3500)),
+          ]);
+          if (fresh.ok) {
+            event.waitUntil(cacheIndex(cache, fresh.clone()));
+            return fresh;
+          }
+          return (await cachedIndex()) ?? fresh;
         } catch {
-          return (await cache.match(new URL('./index.html', self.registration.scope).href, MATCH)) ?? Response.error();
+          return (await cachedIndex()) ?? Response.error();
         }
       })(),
     );
     return;
   }
 
-  const sameOrigin = url.origin === self.location.origin;
-  const isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
-  if (!sameOrigin && !isFont) return;
-
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE);
       const cached = await cache.match(req, MATCH);
-      const fromNetwork = () =>
-        fetch(req)
-          .then((r) => {
-            if (r.ok || r.type === 'opaque') cache.put(req, r.clone());
-            return r;
-          })
-          .catch(() => undefined);
-      if (cached) {
-        // Fontes: devolve o cache e atualiza em segundo plano. Assets com hash nunca mudam.
-        if (isFont) event.waitUntil(fromNetwork());
-        return cached;
+      if (cached) return cached;
+      try {
+        const r = await fetch(req);
+        if (r.ok) await cache.put(req, r.clone());
+        return r;
+      } catch {
+        return Response.error();
       }
-      return (await fromNetwork()) ?? Response.error();
     })(),
   );
 });

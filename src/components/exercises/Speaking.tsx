@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, Mic, Square, Volume2 } from 'lucide-react';
+import { Keyboard, Mic, Square } from 'lucide-react';
 import type { SpeakingExercise } from '../../types';
-import { canRecognize, listenOnce, speak } from '../../lib/speech';
+import { canRecognize, listenOnce } from '../../lib/speech';
 import { speechMatches, typedMatches } from '../../lib/validation';
 import type { ExerciseProps } from './shared';
 
 type Status = 'idle' | 'listening' | 'heard' | 'error';
 
-export function Speaking({ exercise, ttsRate, locked, onReady }: ExerciseProps<SpeakingExercise>) {
+export function Speaking({ exercise, locked, onReady }: ExerciseProps<SpeakingExercise>) {
   const [typing, setTyping] = useState(!canRecognize());
   const [status, setStatus] = useState<Status>('idle');
   const [heard, setHeard] = useState<string[]>([]);
@@ -41,18 +41,10 @@ export function Speaking({ exercise, ttsRate, locked, onReady }: ExerciseProps<S
     <div className="space-y-6">
       <h2 className="text-2xl font-extrabold">{exercise.prompt}</h2>
 
-      <div className="flex items-start gap-3 rounded-2xl border-2 border-slate-200 bg-white p-4">
-        <button
-          onClick={() => speak(exercise.targetPhrase, ttsRate)}
-          className="shrink-0 rounded-xl bg-sky-100 p-2 text-sky-600 hover:bg-sky-200"
-          aria-label="Ouvir a frase"
-        >
-          <Volume2 className="size-6" />
-        </button>
-        <div>
-          <p className="text-2xl font-bold">{exercise.targetPhrase}</p>
-          <p className="text-slate-500">{exercise.portugueseHint}</p>
-        </div>
+      <div className="rounded-2xl border-2 border-slate-200 bg-white p-4">
+        <p className="text-2xl font-bold">{exercise.targetPhrase}</p>
+        <p className="text-slate-500">{exercise.portugueseHint}</p>
+        <p className="mt-1 text-sm text-slate-400">Depois de responder, você ouve a pronúncia. O microfone precisa de internet; digitar vale o mesmo.</p>
       </div>
 
       {typing ? (
@@ -95,7 +87,7 @@ export function Speaking({ exercise, ttsRate, locked, onReady }: ExerciseProps<S
         <button
           onClick={() => setTyping((t) => !t)}
           disabled={locked}
-          className="mx-auto flex items-center gap-2 text-sm font-bold uppercase text-slate-400 hover:text-slate-600"
+          className="mx-auto flex min-h-11 items-center gap-2 px-3 text-sm font-bold uppercase text-slate-400 hover:text-slate-600"
         >
           {typing ? <Mic className="size-4" /> : <Keyboard className="size-4" />}
           {typing ? 'Usar o microfone' : 'Não posso falar agora'}

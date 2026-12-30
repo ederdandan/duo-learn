@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { WordBankExercise } from '../../types';
-import { speak } from '../../lib/speech';
 import { normalize } from '../../lib/validation';
 import { shuffle, type ExerciseProps } from './shared';
 
-export function WordBank({ exercise, ttsRate, locked, onReady }: ExerciseProps<WordBankExercise>) {
+export function WordBank({ exercise, locked, onReady }: ExerciseProps<WordBankExercise>) {
   // Índices permitem palavras repetidas no banco.
   const pool = useMemo(() => shuffle(exercise.words.map((w, i) => ({ w, i }))), [exercise]);
   const [chosen, setChosen] = useState<number[]>([]);
@@ -16,7 +15,6 @@ export function WordBank({ exercise, ttsRate, locked, onReady }: ExerciseProps<W
 
   const add = (i: number) => {
     if (locked) return;
-    speak(exercise.words[i], ttsRate);
     setChosen((c) => [...c, i]);
   };
   const remove = (i: number) => !locked && setChosen((c) => c.filter((x) => x !== i));
@@ -29,7 +27,8 @@ export function WordBank({ exercise, ttsRate, locked, onReady }: ExerciseProps<W
           <button
             key={i}
             onClick={() => remove(i)}
-            className="animate-pop rounded-xl border-2 border-b-4 border-slate-200 bg-white px-4 py-2 text-lg font-bold"
+            aria-label={`Tirar a palavra ${exercise.words[i]}`}
+              className="animate-pop min-h-11 rounded-xl border-2 border-b-4 border-slate-200 bg-white px-4 py-2 text-lg font-bold"
           >
             {exercise.words[i]}
           </button>
@@ -43,7 +42,8 @@ export function WordBank({ exercise, ttsRate, locked, onReady }: ExerciseProps<W
               key={i}
               onClick={() => add(i)}
               disabled={used || locked}
-              className={`rounded-xl border-2 border-b-4 px-4 py-2 text-lg font-bold transition ${
+              aria-label={`Usar a palavra ${w}`}
+              className={`min-h-11 rounded-xl border-2 border-b-4 px-4 py-2 text-lg font-bold transition ${
                 used ? 'border-slate-200 bg-slate-200 text-transparent' : 'border-slate-200 bg-white hover:bg-slate-50'
               }`}
             >

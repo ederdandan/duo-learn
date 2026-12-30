@@ -8,10 +8,7 @@ import type { ExerciseProps } from './shared';
 export function Listening({ exercise, ttsRate, locked, onReady }: ExerciseProps<ListeningExercise>) {
   const [text, setText] = useState('');
 
-  useEffect(() => {
-    speak(exercise.phrase, ttsRate);
-  }, [exercise, ttsRate]);
-
+  // Sem autoplay: toque para ouvir; a transcrição só aparece no feedback.
   useEffect(() => {
     onReady(text.trim() ? () => typedMatches(text, exercise.phrase) : null);
   }, [text, exercise]);
@@ -23,7 +20,7 @@ export function Listening({ exercise, ttsRate, locked, onReady }: ExerciseProps<
         <button
           onClick={() => speak(exercise.phrase, ttsRate)}
           className="rounded-2xl border-b-4 border-sky-700 bg-sky-500 p-5 text-white hover:bg-sky-400"
-          aria-label="Ouvir de novo"
+          aria-label="Ouvir a frase"
         >
           <Volume2 className="size-8" />
         </button>

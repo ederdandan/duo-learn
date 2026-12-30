@@ -1,16 +1,14 @@
 import { useMemo, useState } from 'react';
 import type { FillBlankExercise } from '../../types';
-import { speak } from '../../lib/speech';
 import { shuffle, type ExerciseProps } from './shared';
 
-export function FillBlank({ exercise, ttsRate, locked, onReady }: ExerciseProps<FillBlankExercise>) {
+export function FillBlank({ exercise, locked, onReady }: ExerciseProps<FillBlankExercise>) {
   const options = useMemo(() => shuffle(exercise.options), [exercise]);
   const [picked, setPicked] = useState<string | null>(null);
 
   function pick(w: string) {
     if (locked) return;
     setPicked(w);
-    speak(w, ttsRate);
     onReady(() => w === exercise.correctWord);
   }
 
@@ -34,7 +32,8 @@ export function FillBlank({ exercise, ttsRate, locked, onReady }: ExerciseProps<
             key={w}
             onClick={() => pick(w)}
             disabled={locked}
-            className={`rounded-2xl border-2 border-b-4 px-5 py-3 text-lg font-bold transition ${
+            aria-label={`Completar com ${w}`}
+            className={`min-h-12 rounded-2xl border-2 border-b-4 px-5 py-3 text-lg font-bold transition ${
               picked === w ? 'border-sky-400 bg-sky-50 text-sky-700' : 'border-slate-200 bg-white hover:bg-slate-50'
             }`}
           >

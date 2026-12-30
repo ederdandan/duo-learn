@@ -1,4 +1,5 @@
 // Efeitos sonoros gerados com Web Audio API (sem arquivos MP3).
+import { isMuted } from './speech';
 
 let ctx: AudioContext | null = null;
 
@@ -13,6 +14,7 @@ function audio() {
 }
 
 function tone(freq: number, start: number, duration: number, type: OscillatorType = 'sine', volume = 0.15) {
+  if (isMuted()) return;
   const a = audio();
   if (!a) return;
   const osc = a.createOscillator();

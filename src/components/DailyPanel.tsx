@@ -54,7 +54,7 @@ export function DailyPanel({ profile, onReview }: { profile: UserProfile; onRevi
             </p>
             <button
               onClick={onReview}
-              className="w-full rounded-xl border-2 border-b-4 border-sky-600 bg-sky-500 py-2 font-extrabold uppercase text-white hover:bg-sky-400"
+              className="min-h-12 w-full rounded-xl border-2 border-b-4 border-sky-600 bg-sky-500 py-2 font-extrabold uppercase text-white hover:bg-sky-400"
             >
               Revisar ({Math.min(due.length, 10)})
             </button>

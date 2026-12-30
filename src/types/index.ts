@@ -1,7 +1,10 @@
 // Modelos de dados da plataforma (baseados na SPEC, com alguns campos extras
 // para reset semanal, recarga de corações e streak).
 
-export type AgeGroup = 'kids' | 'adults' | 'seniors';
+export type AgeGroup = 'kids' | 'teens' | 'adults' | 'seniors';
+/** Trilha = faixa etária (tema/tom). Nível CEFR é um segundo eixo, independente. */
+export type Track = AgeGroup;
+export type CefrLevel = 'A1' | 'A2' | 'B1';
 
 export interface UserProfile {
   id: string;
@@ -52,6 +55,26 @@ export interface UserProfile {
   quests: DailyQuests | null;
   /** Baús abertos desde sempre. */
   chestsOpened: number;
+  // ---- v2 ----
+  /** Nível declarado/estimado (A1 é o conteúdo da v2.0; A2/B1 vêm depois). */
+  level: CefrLevel;
+  /** Última alteração do perfil (ms) — merge entre abas/backup usa o mais recente. */
+  updatedAt: number;
+  /** Lições v2 concluídas (ids de LessonV2). */
+  completedLessons: string[];
+  /** Chunks já aprendidos (ids), base do treino sob demanda. */
+  learnedChunks: string[];
+  /** Tutorial curto já visto. */
+  tutorialSeen: boolean;
+  /** Perfil visitante (criado sem nome; pode completar depois no Perfil). */
+  guest: boolean;
+  /** Acertos seguidos do dia — persiste entre lições no mesmo dia. */
+  comboDay: { date: string; current: number; best: number } | null;
+  /** Treinos sob demanda feitos hoje (XP com retorno decrescente). */
+  trainingDay: { date: string; count: number } | null;
+  /** Nivelamento: até que ordem de lição está liberado (pula o básico sem XP). */
+  unlockedThrough: number;
+  placementScore: number | null;
 }
 
 export type QuestMetric = 'xp' | 'lessons' | 'perfect' | 'combo' | 'speaking' | 'listening' | 'pairs' | 'reviews';
@@ -88,7 +111,7 @@ export interface LessonProgress {
 
 export interface HistoryEntry {
   at: number;
-  kind: 'lesson' | 'practice' | 'review' | 'reset';
+  kind: 'lesson' | 'practice' | 'review' | 'reset' | 'training';
   title: string;
   xp: number;
   mistakes?: number;
@@ -193,7 +216,53 @@ export interface Unit {
 }
 
 export interface AppState {
-  version: 1;
+  version: 2;
   profiles: UserProfile[];
   activeProfileId: string | null;
+  settings: { muted: boolean };
+}
+
+// ---------- Conteúdo v2 (micro-histórias) ----------
+
+export interface ChunkV2 {
+  id: string;
+  text: string;
+  pt: string;
+  /** Ids de lições futuras onde o chunk reaparece. */
+  reappearsIn: string[];
+}
+
+export interface DialogueLineV2 {
+  speaker: 'a' | 'b';
+  name: string;
+  en: string;
+  pt: string;
+}
+
+export type ExerciseV2 =
+  | { type: 'comprehension'; questionPt: string; options: string[]; answerIndex: number }
+  | { type: 'gap'; sentenceEn: string; options: string[]; answerIndex: number; pt: string }
+  | { type: 'wordbank'; promptPt: string; words: string[]; answerEn: string; alternatives: string[] }
+  | { type: 'listenWrite'; phraseEn: string; alternatives: string[] }
+  | { type: 'speaking'; phraseEn: string; pt: string; alternatives: string[] };
+
+export interface ProductionCheckV2 {
+  id: string;
+  labelPt: string;
+  anyOf: string[];
+}
+
+export interface LessonV2 {
+  id: string;
+  title: string;
+  track: Track;
+  level: 'A1';
+  stage: number;
+  order: number;
+  theme: string;
+  chunks: ChunkV2[];
+  dialogue: DialogueLineV2[];
+  tip: { title: string; body: string };
+  exercises: ExerciseV2[];
+  production: { promptPt: string; checklist: ProductionCheckV2[]; exampleEn: string };
 }

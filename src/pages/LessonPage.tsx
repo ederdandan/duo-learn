@@ -19,7 +19,7 @@ import { sounds } from '../lib/sounds';
 import { newlyCompleted, questsAfterAnswer, questsAfterLesson, type Quest } from '../lib/quests';
 import { speak } from '../lib/speech';
 import { Button } from '../components/Button';
-import { correctAnswer } from '../components/exercises/shared';
+import { correctAnswer, spokenAnswer } from '../components/exercises/shared';
 import { MultipleChoice } from '../components/exercises/MultipleChoice';
 import { FillBlank } from '../components/exercises/FillBlank';
 import { WordBank } from '../components/exercises/WordBank';
@@ -108,6 +108,9 @@ export function LessonPage({ levelId, practice, review = false, onExit }: Props)
     setSolved(nextSolved);
     if (correct) sounds.correct();
     else sounds.wrong();
+    // Áudio da resposta só depois de responder.
+    const spoken = spokenAnswer(exercise);
+    if (spoken) speak(spoken, ttsRate);
     const nextCombo = correct ? combo + 1 : 0;
     setCombo(nextCombo);
 
@@ -116,7 +119,7 @@ export function LessonPage({ levelId, practice, review = false, onExit }: Props)
     if (firstTry) setGraded((g) => new Set(g).add(exercise.id));
 
     if (correct && idx + 1 >= nextQueue.length) {
-      let base = questsAfterAnswer(recordAnswer(active!, true), exercise.type, true, nextCombo);
+      let base = questsAfterAnswer(recordAnswer(active!, true), exercise.type, true);
       if (firstTry) base = gradeReview(base, exercise.id, true);
       const out = completeLesson(base, { levelId, mistakes: nextMistakes, practice, review });
       const finalProfile = questsAfterLesson(out.profile, { mistakes: nextMistakes, practice, review });
@@ -128,7 +131,7 @@ export function LessonPage({ levelId, practice, review = false, onExit }: Props)
 
     // Salva o progresso a cada resposta: sair e voltar não perde nada.
     updateActive((p) => {
-      let n = questsAfterAnswer(recordAnswer(p, correct), exercise.type, correct, nextCombo);
+      let n = questsAfterAnswer(recordAnswer(p, correct), exercise.type, correct);
       if (review) {
         if (firstTry) n = gradeReview(n, exercise.id, correct);
         return n;
@@ -194,9 +197,9 @@ export function LessonPage({ levelId, practice, review = false, onExit }: Props)
   const props = { ageGroup: active.ageGroup, ttsRate, locked: !!feedback, onReady };
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-2xl flex-col px-4">
+    <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-4">
       <header className="flex items-center gap-4 py-5">
-        <button onClick={onExit} className="text-slate-400 hover:text-slate-600" aria-label="Sair da lição">
+        <button onClick={onExit} className="flex min-h-11 min-w-11 items-center justify-center text-slate-400 hover:text-slate-600" aria-label="Sair da lição">
           <X className="size-7" />
         </button>
         <div className="h-4 flex-1 overflow-hidden rounded-full bg-slate-200">
@@ -228,7 +231,7 @@ export function LessonPage({ levelId, practice, review = false, onExit }: Props)
       </main>
 
       <footer
-        className={`-mx-4 border-t-2 px-4 py-5 ${
+        className={`sticky bottom-0 -mx-4 border-t-2 px-4 py-4 ${
           feedback ? (feedback.correct ? 'animate-slide-up border-emerald-200 bg-emerald-100' : 'animate-slide-up border-rose-200 bg-rose-100') : 'border-slate-200'
         }`}
       >

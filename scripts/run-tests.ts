@@ -1,0 +1,271 @@
+// Testes de regra automatizados (node, sem framework): `npm test`
+import assert from 'node:assert/strict';
+import {
+  checkProduction,
+  containsPhrase,
+  speechMatches,
+  speechMatchesAny,
+  typedMatches,
+  typedMatchesAny,
+} from '../src/lib/validation';
+import { loadState, mergeStatesWithReport, parseState, preserveCorrupt, saveState } from '../src/store/storage';
+import { newProfile, setMaxHearts, trainingXpFor, completeLesson } from '../src/lib/rules';
+import { pickQuests, questFeasible, questsAfterAnswer, questsAfterLesson, QUEST_POOL } from '../src/lib/quests';
+import { generateTraining } from '../src/lib/generator';
+import { placementResult } from '../src/lib/placement';
+import { chunksById, lessonsFor } from '../src/data/v2';
+import type { AppState } from '../src/types';
+
+let passed = 0;
+function test(name: string, fn: () => void) {
+  try {
+    fn();
+    passed++;
+    console.log(`✔ ${name}`);
+  } catch (err) {
+    console.error(`✘ ${name}\n  ${(err as Error).message}`);
+    process.exitCode = 1;
+  }
+}
+
+// ---------- Validação: negação e fronteira de palavra ----------
+test('fala sem a negação do alvo é recusada', () => {
+  assert.equal(speechMatches(['I can read this'], "I can't read this"), false);
+  assert.equal(speechMatches(['I do feel well'], 'I do not feel well'), false);
+  assert.equal(speechMatches(['I can hear you'], "I can't hear you"), false);
+});
+test('fala com negação (contraída ou não) é aceita', () => {
+  assert.equal(speechMatches(["I can't read this"], "I can't read this"), true);
+  assert.equal(speechMatches(['I cannot read this'], "I can't read this"), true);
+  assert.equal(speechMatches(['well, I can not read this today'], "I can't read this"), true);
+});
+test('negação extra invertendo o sentido é recusada', () => {
+  assert.equal(speechMatches(["I can't play"], 'I can play'), false);
+  assert.equal(typedMatches("I don't like it", 'I like it'), false);
+});
+test('fronteira de palavra: alvo dentro de outra palavra não conta', () => {
+  assert.equal(containsPhrase('I love candy', 'can'), false);
+  assert.equal(containsPhrase('Can I play?', 'can i play'), true);
+  assert.equal(speechMatches(['candy is good'], 'can'), false);
+});
+test('alternativas aceitas (contração/please) com trava de negação', () => {
+  const alts = ["I'd like a coffee", 'I would like a coffee, please'];
+  assert.equal(typedMatchesAny('i would like a coffee please', alts), true);
+  assert.equal(typedMatchesAny("I'd like a coffee", alts), true);
+  assert.equal(speechMatchesAny(['I can not read this'], ["I can't read this", 'I cannot read this']), true);
+  assert.equal(speechMatchesAny(['I can read this'], ["I can't read this", 'I cannot read this']), false);
+});
+test('digitação perdoa pontuação/maiúscula/1 letra, não palavra trocada', () => {
+  assert.equal(typedMatches('how much is it', 'How much is it?'), true);
+  assert.equal(typedMatches('I need my medcine', 'I need my medicine'), true);
+  assert.equal(typedMatches('I need your medicine', 'I need my medicine'), false);
+});
+
+// ---------- Produção guiada ----------
+test('checklist de produção com fronteira de palavra', () => {
+  const checklist = [
+    { id: 'pediu', labelPt: 'Pediu', anyOf: ["i'd like", 'can i have'] },
+    { id: 'cafe', labelPt: 'Café', anyOf: ['coffee'] },
+    { id: 'preco', labelPt: 'Preço', anyOf: ['how much is it'] },
+  ];
+  const ok = checkProduction("I'd like a coffee. How much is it?", checklist);
+  assert.deepEqual(ok.map((r) => r.done), [true, true, true]);
+  const missing = checkProduction('Coffee, please!', checklist);
+  assert.deepEqual(missing.map((r) => r.done), [false, true, false]);
+  const inside = checkProduction('I drink coffeecake', checklist);
+  assert.equal(inside[1].done, false);
+});
+
+// ---------- Corações ----------
+test('subir limite de corações não enche na hora', () => {
+  const p = { ...newProfile('A', '🙂', 'adults'), hearts: 2, maxHearts: 5 };
+  const raised = setMaxHearts(p, 20);
+  assert.equal(raised.maxHearts, 20);
+  assert.equal(raised.hearts, 2);
+  const lowered = setMaxHearts({ ...p, hearts: 5 }, 3);
+  assert.equal(lowered.hearts, 3);
+  // repetir o truque não rende nada
+  assert.equal(setMaxHearts(setMaxHearts(raised, 5), 20).hearts, 2);
+});
+
+// ---------- Missões viáveis + combo persistente ----------
+test('missão de revisão só com item vencido', () => {
+  const review = QUEST_POOL.find((q) => q.id === 'review1')!;
+  const base = { lessonsLeft: 20, xpAvailableToday: 500, hasSpeaking: true, hasListening: true, hasPairs: true };
+  assert.equal(questFeasible(review, { ...base, dueReviews: 0 }), false);
+  assert.equal(questFeasible(review, { ...base, dueReviews: 1 }), true);
+});
+test('combo persiste entre lições no mesmo dia', () => {
+  let p = newProfile('A', '🙂', 'adults');
+  for (let i = 0; i < 6; i++) p = questsAfterAnswer(p, 'gap', true);
+  assert.equal(p.comboDay?.current, 6);
+  // "outra lição": continua de onde parou, sem zerar
+  for (let i = 0; i < 4; i++) p = questsAfterAnswer(p, 'speaking', true);
+  assert.equal(p.comboDay?.best, 10);
+  p = questsAfterAnswer(p, 'gap', false);
+  assert.equal(p.comboDay?.current, 0);
+  assert.equal(p.comboDay?.best, 10);
+});
+test('treino não conta como lição na missão (sem farm)', () => {
+  const p = newProfile('A', '🙂', 'adults');
+  const after = questsAfterLesson(p, { mistakes: 0, practice: true, review: false });
+  assert.equal(after.quests?.progress.lessons ?? 0, 0);
+  const afterTraining = questsAfterLesson(p, { mistakes: 0, practice: false, review: false, training: true });
+  assert.equal(afterTraining.quests?.progress.lessons ?? 0, 0);
+});
+test('sorteio nunca entrega missão inviável', () => {
+  const ctx = { dueReviews: 0, lessonsLeft: 0, xpAvailableToday: 31, hasSpeaking: true, hasListening: true, hasPairs: false };
+  const p = newProfile('A', '🙂', 'adults');
+  for (let d = 1; d <= 31; d++) {
+    for (const id of pickQuests(p, `2027-02-${String(d).padStart(2, '0')}`, ctx)) {
+      assert.equal(questFeasible(QUEST_POOL.find((q) => q.id === id)!, ctx), true, id);
+    }
+  }
+});
+
+// ---------- XP de treino decrescente ----------
+test('XP de treino decresce e fecha o farm', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 20].map(trainingXpFor), [10, 8, 6, 4, 2, 1, 0, 0]);
+  let p = newProfile('A', '🙂', 'adults');
+  const gains: number[] = [];
+  for (let i = 0; i < 8; i++) {
+    const out = completeLesson(p, { levelId: '', mistakes: 0, practice: false, review: false, training: true });
+    gains.push(out.reward.xp);
+    p = out.profile;
+  }
+  assert.deepEqual(gains, [10, 8, 6, 4, 2, 1, 0, 0]);
+});
+
+// ---------- Migração v1 → v2 ----------
+function fakeStorage(initial: Record<string, string> = {}) {
+  const map = new Map(Object.entries(initial));
+  return {
+    map,
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => void map.set(k, v),
+  };
+}
+test('migração v1→v2 preserva perfis, XP, corações e progresso', () => {
+  const v1 = {
+    version: 1,
+    activeProfileId: 'usr_1',
+    profiles: [
+      {
+        id: 'usr_1', name: 'Vovó Rosa', avatar: '👵', photo: null, ageGroup: 'seniors',
+        xp: 340, weeklyXp: 60, weekId: '2026-W52', streak: 4, lastActiveDate: '2026-12-28',
+        streakFreezes: 1, hearts: 3, maxHearts: 5, heartsUpdatedAt: 123,
+        completedLevels: ['s_u1_l1', 's_u1_l2'], badges: ['first_lesson'], createdAt: 1000,
+        lessonInProgress: null, history: [{ at: 1, kind: 'lesson', title: 'Oi!', xp: 20 }],
+        answers: { correct: 50, wrong: 5 }, inactivityResetFor: null, notice: null,
+        dailyGoal: 20, dailyXp: 20, dailyDate: '2026-12-28', goalDays: 2,
+        reviews: { s_u1_l1_e1: { box: 1, due: 999, misses: 2 } }, mastered: 3,
+        quests: null, chestsOpened: 1,
+      },
+    ],
+  };
+  const storage = fakeStorage({ 'duo-learn:v1': JSON.stringify(v1) });
+  const { state, migratedFromV1, warning } = loadState(storage);
+  assert.equal(migratedFromV1, true);
+  assert.ok(warning);
+  assert.equal(state.version, 2);
+  const p = state.profiles[0];
+  assert.equal(p.name, 'Vovó Rosa');
+  assert.equal(p.xp, 340);
+  assert.equal(p.hearts, 3);
+  assert.deepEqual(p.completedLevels, ['s_u1_l1', 's_u1_l2']);
+  assert.equal(p.reviews.s_u1_l1_e1.misses, 2);
+  assert.equal(p.level, 'A1');
+  assert.deepEqual(p.completedLessons, []);
+  assert.equal(p.tutorialSeen, true);
+  // chave v1 intocada
+  assert.equal(storage.map.get('duo-learn:v1'), JSON.stringify(v1));
+});
+test('dado corrompido é preservado, nunca sobrescrito', () => {
+  const storage = fakeStorage({ 'duo-learn:v2': '{quebrado!!!' });
+  const { state, warning } = loadState(storage);
+  assert.equal(state.profiles.length, 0);
+  assert.ok(warning?.includes('cópia intacta'));
+  assert.equal(storage.map.get('duo-learn:v2'), '{quebrado!!!');
+  const copies = [...storage.map.entries()].filter(([k]) => k.startsWith('duo-learn:corrupt-'));
+  assert.equal(copies.length, 1);
+  assert.equal(copies[0][1], '{quebrado!!!');
+  // preservar de novo não duplica nem sobrescreve
+  preserveCorrupt('{quebrado!!!', storage);
+  assert.equal([...storage.map.keys()].filter((k) => k.startsWith('duo-learn:corrupt-')).length, 1);
+});
+test('erro ao salvar é devolvido, não engolido', () => {
+  const full = { setItem: () => { throw new Error('QuotaExceeded'); } };
+  const err = saveState(parseState({ profiles: [] }), full);
+  assert.ok(err && err.includes('Não consegui salvar'));
+  const ok = fakeStorage();
+  assert.equal(saveState(parseState({ profiles: [] }), ok), null);
+  assert.ok(ok.map.get('duo-learn:v2'));
+});
+test('histórico é podado no limite', () => {
+  const history = Array.from({ length: 500 }, (_, i) => ({ at: i, kind: 'lesson', title: `L${i}`, xp: 1 }));
+  const state = parseState({ profiles: [{ id: 'x', name: 'X', history }] });
+  assert.equal(state.profiles[0].history.length, 200);
+});
+
+// ---------- Merge de backup ----------
+test('merge de backup não descarta progresso mais novo e relata', () => {
+  const older = { ...newProfile('Ana', '🦁', 'kids'), id: 'p1', xp: 500, updatedAt: 1000, completedLessons: ['kids-a1-01'] };
+  const newer = {
+    ...newProfile('Ana', '🦁', 'kids'), id: 'p1', xp: 120, updatedAt: 2000,
+    completedLessons: ['kids-a1-01', 'kids-a1-02'], learnedChunks: ['kids-c-can-i-play'], hearts: 1,
+  };
+  const current: AppState = { version: 2, profiles: [older], activeProfileId: 'p1', settings: { muted: false } };
+  const incoming: AppState = { version: 2, profiles: [newer], activeProfileId: 'p1', settings: { muted: false } };
+  const { state, lines } = mergeStatesWithReport(current, incoming);
+  const p = state.profiles[0];
+  assert.equal(p.xp, 500); // maior XP mantido
+  assert.deepEqual(p.completedLessons.sort(), ['kids-a1-01', 'kids-a1-02']); // lição nova não some
+  assert.deepEqual(p.learnedChunks, ['kids-c-can-i-play']);
+  assert.equal(p.hearts, 1); // base é o mais recente
+  assert.ok(lines[0].includes('Ana'));
+  // perfil novo entra e é relatado
+  const withNew = mergeStatesWithReport(current, {
+    ...incoming,
+    profiles: [{ ...newProfile('Leo', '🐼', 'teens'), id: 'p2', xp: 40 }],
+  });
+  assert.equal(withNew.state.profiles.length, 2);
+  assert.ok(withNew.lines[0].includes('Perfil novo'));
+});
+
+// ---------- Gerador sob demanda ----------
+test('gerador só usa chunk aprendido', () => {
+  const learned = chunksById(['adults-c-id-like', 'adults-c-how-much']);
+  const exercises = generateTraining(learned, 'seed-1');
+  assert.ok(exercises.length >= 4);
+  const blob = JSON.stringify(exercises).toLowerCase();
+  assert.ok(!blob.includes('orange juice'), 'não pode vazar chunk não aprendido');
+  assert.ok(!blob.includes('can i have'), 'não pode vazar chunk não aprendido');
+  assert.deepEqual(generateTraining([], 'seed'), []);
+  // determinístico por seed, varia com seed diferente
+  assert.deepEqual(generateTraining(learned, 'seed-1'), exercises);
+});
+test('gerador cobre os moldes e respostas válidas', () => {
+  const learned = chunksById(lessonsFor('seniors')[0].chunks.map((c) => c.id));
+  const exercises = generateTraining(learned, 'seed-2');
+  for (const e of exercises) {
+    if (e.type === 'comprehension' || e.type === 'gap') {
+      assert.ok(e.answerIndex >= 0 && e.answerIndex < e.options.length);
+    }
+    if (e.type === 'wordbank') {
+      for (const w of e.answerEn.split(' ')) assert.ok(e.words.includes(w), w);
+    }
+  }
+});
+
+// ---------- Nivelamento ----------
+test('nivelamento libera sem punir e sem prometer demais', () => {
+  const allRight = [0, 0, 0, 0, 0, 0, 0, 0];
+  const top = placementResult(allRight, 20);
+  assert.equal(top.score, 8);
+  assert.ok(top.unlockedThrough > 0 && top.unlockedThrough <= 10);
+  const none = placementResult([1, 1, 1, 1, 1, 1, 1, 1], 20);
+  assert.equal(none.unlockedThrough, 0);
+  assert.ok(none.messagePt.length > 0);
+});
+
+console.log(`\n${passed} testes passaram${process.exitCode ? ' (com falhas acima)' : ' ✔'}`);

@@ -9,7 +9,9 @@ export function HeartsPicker({ value, onChange }: { value: number; onChange: (v:
           type="button"
           key={n}
           onClick={() => onChange(n)}
-          className={`rounded-2xl border-2 border-b-4 p-2 text-center transition ${
+          aria-pressed={value === n}
+          aria-label={`${n} corações`}
+          className={`min-h-14 rounded-2xl border-2 border-b-4 p-2 text-center transition ${
             value === n ? 'border-rose-400 bg-rose-50 text-rose-600' : 'border-slate-200 hover:bg-slate-50'
           }`}
         >

@@ -1,6 +1,6 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useStore } from '../store/AppStore';
-import { downloadBackup, mergeStates, parseState } from '../store/storage';
+import { downloadBackup, mergeStatesWithReport, parseState } from '../store/storage';
 
 export function ExportButton({ className }: { className?: string }) {
   const { state } = useStore();
@@ -11,10 +11,12 @@ export function ExportButton({ className }: { className?: string }) {
   );
 }
 
-/** Importa um backup JSON e junta com os perfis deste aparelho. */
+/** Importa um backup JSON, junta sem descartar progresso novo e mostra o que entrou. */
 export function ImportButton({ className }: { className?: string }) {
-  const { setState } = useStore();
+  const { state, setState } = useStore();
   const input = useRef<HTMLInputElement>(null);
+  const [report, setReport] = useState<string[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -22,10 +24,13 @@ export function ImportButton({ className }: { className?: string }) {
     if (!file) return;
     try {
       const incoming = parseState(JSON.parse(await file.text()));
-      setState((s) => mergeStates(s, incoming));
-      alert(`Backup importado: ${incoming.profiles.length} perfil(is).`);
+      const { state: merged, lines } = mergeStatesWithReport(state, incoming);
+      setState(() => merged);
+      setReport(lines);
+      setError(null);
     } catch (err) {
-      alert((err as Error).message || 'Não foi possível ler o arquivo.');
+      setError((err as Error).message || 'Não foi possível ler o arquivo.');
+      setReport(null);
     }
   }
 
@@ -34,7 +39,25 @@ export function ImportButton({ className }: { className?: string }) {
       <button onClick={() => input.current?.click()} className={className}>
         Importar backup
       </button>
-      <input ref={input} type="file" accept="application/json,.json" onChange={onFile} hidden />
+      <input ref={input} type="file" accept="application/json,.json" onChange={onFile} hidden aria-label="Arquivo de backup" />
+      {report && (
+        <div className="mt-3 w-full rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-4 text-left text-emerald-800" role="status">
+          <p className="mb-1 font-extrabold">Backup importado ✔</p>
+          <ul className="list-inside list-disc text-sm">
+            {report.map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+          </ul>
+          <button onClick={() => setReport(null)} className="mt-2 min-h-11 font-bold underline">
+            Fechar
+          </button>
+        </div>
+      )}
+      {error && (
+        <p className="mt-3 w-full rounded-2xl border-2 border-rose-300 bg-rose-50 p-4 text-left font-bold text-rose-700" role="alert">
+          {error}
+        </p>
+      )}
     </>
   );
 }

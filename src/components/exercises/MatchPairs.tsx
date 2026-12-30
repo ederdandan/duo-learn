@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { MatchPairsExercise } from '../../types';
-import { speak } from '../../lib/speech';
 import { sounds } from '../../lib/sounds';
 import { shuffle, type ExerciseProps } from './shared';
 
@@ -9,7 +8,7 @@ export const MAX_PAIR_MISSES = 2;
 
 type Side = 'en' | 'pt';
 
-export function MatchPairs({ exercise, ageGroup, ttsRate, locked, onReady }: ExerciseProps<MatchPairsExercise>) {
+export function MatchPairs({ exercise, ageGroup, locked, onReady }: ExerciseProps<MatchPairsExercise>) {
   const left = useMemo(() => shuffle(exercise.pairs.map((p, i) => ({ text: p[0], i }))), [exercise]);
   const right = useMemo(() => shuffle(exercise.pairs.map((p, i) => ({ text: p[1], i }))), [exercise]);
   const [selected, setSelected] = useState<{ side: Side; i: number } | null>(null);
@@ -24,7 +23,6 @@ export function MatchPairs({ exercise, ageGroup, ttsRate, locked, onReady }: Exe
 
   function tap(side: Side, i: number) {
     if (locked || matched.has(i) || wrong) return;
-    if (side === 'en') speak(exercise.pairs[i][0], ttsRate);
     if (!selected || selected.side === side) {
       setSelected({ side, i });
       return;
@@ -65,7 +63,8 @@ export function MatchPairs({ exercise, ageGroup, ttsRate, locked, onReady }: Exe
                 key={i}
                 onClick={() => tap(side, i)}
                 disabled={locked || matched.has(i)}
-                className={`w-full rounded-2xl border-2 border-b-4 px-3 font-bold transition ${size} ${cls(side, i)}`}
+                aria-label={`${side === 'en' ? 'Inglês' : 'Português'}: ${text}`}
+                className={`min-h-12 w-full rounded-2xl border-2 border-b-4 px-3 font-bold transition ${size} ${cls(side, i)}`}
               >
                 {text}
               </button>

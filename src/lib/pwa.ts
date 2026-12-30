@@ -9,6 +9,7 @@ interface InstallPromptEvent extends Event {
 }
 
 let deferred: InstallPromptEvent | null = null;
+let registration: ServiceWorkerRegistration | null = null;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
 
@@ -25,9 +26,14 @@ export function setupPwa() {
   });
   if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {
-        // sem service worker o app continua funcionando, só não fica offline
-      });
+      navigator.serviceWorker
+        .register('./sw.js')
+        .then((reg) => {
+          registration = reg;
+        })
+        .catch(() => {
+          // sem service worker o app continua funcionando, só não fica offline
+        });
     });
   }
 }
@@ -61,4 +67,23 @@ export function useInstall() {
   }
 
   return { status, install } as const;
+}
+
+/** Botão "buscar atualização": pede ao SW para conferir versão nova e recarrega se houver. */
+export async function checkForUpdate(): Promise<'updated' | 'current' | 'unavailable'> {
+  if (!('serviceWorker' in navigator)) return 'unavailable';
+  try {
+    const reg = registration ?? (await navigator.serviceWorker.getRegistration());
+    if (!reg) return 'unavailable';
+    const before = reg.active;
+    await reg.update();
+    if (reg.installing || reg.waiting || (reg.active && reg.active !== before)) {
+      // Nova versão assumindo: recarrega uma vez para não misturar velha/nova.
+      window.location.reload();
+      return 'updated';
+    }
+    return 'current';
+  } catch {
+    return 'unavailable';
+  }
 }

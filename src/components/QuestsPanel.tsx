@@ -70,7 +70,7 @@ export function QuestsPanel() {
               ) : done ? (
                 <button
                   onClick={() => open(q.id)}
-                  className="w-24 animate-bounce rounded-xl border-2 border-b-4 border-amber-500 bg-amber-400 py-1 text-sm font-extrabold text-white hover:bg-amber-300"
+                  className="min-h-11 w-24 animate-bounce rounded-xl border-2 border-b-4 border-amber-500 bg-amber-400 py-1 text-sm font-extrabold text-white hover:bg-amber-300"
                   aria-label={`Abrir baú da missão ${q.label}`}
                 >
                   🎁 Abrir
