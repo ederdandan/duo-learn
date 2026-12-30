@@ -105,3 +105,14 @@ novo sem explicação.
 - Paisagem na escuta do 60+ ainda pede rolagem curta até "Revelar o texto".
 - Bundle ~492 KB (134 KB gzip) com as 80 lições embutidas — aceitável pro
   Pages/offline; fatiar por trilha é melhoria futura se pesar no aparelho.
+
+## Publicação conferida
+
+Push `234ee84` em `ederdandan/duo-learn`, workflow "Deploy to GitHub Pages"
+concluído com sucesso. Site no ar conferido por fora: HTML novo, bundle
+`assets/index-DeDTUl6o.js` (mesmo hash do build local jogado no playtest),
+versão 2.0.0 e lições das 4 trilhas presentes no bundle, zero
+GoatCounter/Google Fonts, SW v2 servido. O navegador headless deste
+ambiente não navega para fora (túnel bloqueado), então a lição jogável foi
+provada no build idêntico local — a abertura no aparelho é a conferência
+final do Eder.
