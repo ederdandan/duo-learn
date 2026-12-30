@@ -277,11 +277,14 @@ test('nivelamento libera sem punir e sem prometer demais', () => {
 });
 
 // ---------- Preferências v2.1 (temas, fonte, leitura) ----------
-test('tema: seguir o aparelho reage ao sistema; claro/escuro mandam', () => {
+test('tema: seguir o aparelho reage ao sistema; claro/escuro/livro mandam', () => {
   assert.equal(resolveTheme('system', true), 'dark');
   assert.equal(resolveTheme('system', false), 'light');
   assert.equal(resolveTheme('dark', false), 'dark');
   assert.equal(resolveTheme('light', true), 'light');
+  assert.equal(resolveTheme('book', true), 'book');
+  assert.equal(resolveTheme('book', false), 'book');
+  assert.equal(normalizePrefs({ theme: 'book' }).theme, 'book');
   assert.equal(resolveReduceMotion('system', true), true);
   assert.equal(resolveReduceMotion('full', true), false);
   assert.equal(resolveReduceMotion('reduce', false), true);

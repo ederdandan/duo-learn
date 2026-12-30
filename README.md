@@ -3,7 +3,7 @@
 Mini plataforma gamificada para a família aprender inglês junta — crianças, adolescentes, adultos e 60+ —
 rodando 100% no navegador (sem backend, sem APIs pagas) e hospedada no GitHub Pages.
 
-> **v2.1.0** — lições em micro-histórias (ouvir → praticar → micro-dica → produzir) em 4 trilhas × nível A1, com temas claro/escuro, fonte ajustável e modos de leitura por perfil
+> **v2.2.0** — lições em micro-histórias (ouvir → praticar → micro-dica → produzir) em 4 trilhas × nível A1, com temas claro/escuro/livro (papel sépia e letra de livro), fonte ajustável e modos de leitura por perfil
 > (A2/B1 em breve), banco de revisão com as 360 perguntas da v1, treino sob demanda a partir dos blocos
 > aprendidos, nivelamento curto, banco local versionado com migração da v1, sem rastreadores nem fonte externa.
 > Conteúdo v2 em `src/data/v2/{kids,teens,adults,seniors}.ts` (`export const lessons: LessonV2[]`).

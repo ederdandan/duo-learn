@@ -66,7 +66,7 @@ export default function App() {
     root.style.fontSize = `${fontPx(active?.ageGroup ?? null, prefs.fontStep)}px`;
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', theme === 'dark' ? '#0b1220' : '#7c3aed');
+      ?.setAttribute('content', theme === 'dark' ? '#0b1220' : theme === 'book' ? '#f6ecd9' : '#7c3aed');
   }, [prefs, systemDark, systemReduce, active?.ageGroup]);
 
   useEffect(() => {

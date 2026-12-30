@@ -259,11 +259,11 @@ export function LessonV2Page({ lesson, practice, onExit }: Props) {
               <p className="text-3xl font-extrabold text-orange-500">🔥 {reward.streak}</p>
             </div>
           </div>
-          <div className="w-full rounded-2xl border-2 border-slate-200 bg-white p-4 text-left">
+          <div className="book-page w-full rounded-2xl border-2 border-slate-200 bg-white p-4 text-left">
             <p className="mb-2 font-extrabold">Blocos que você aprendeu</p>
             <ul className="space-y-1">
               {lesson.chunks.map((c) => (
-                <li key={c.id} className="font-bold text-brand-700">
+                <li key={c.id} className="reading-text font-bold text-brand-700">
                   {c.text}{' '}
                   <ChunkTranslation
                     id={c.id}
@@ -339,12 +339,12 @@ export function LessonV2Page({ lesson, practice, onExit }: Props) {
             <p className="text-lg text-slate-600">
               Primeiro você <b>ouve a historinha</b> sem texto. Depois pratica, recebe uma dica e produz a sua frase.
             </p>
-            <div className="rounded-3xl border-2 border-slate-200 bg-white p-5">
+            <div className="book-page rounded-3xl border-2 border-slate-200 bg-white p-5">
               <p className="mb-3 font-extrabold">Você vai aprender 3 blocos prontos:</p>
               <ul className="space-y-2">
                 {lesson.chunks.map((c) => (
                   <li key={c.id}>
-                    <span className="rounded-full border border-brand-500/30 bg-brand-50 px-3 py-1 font-extrabold text-brand-700">{c.text}</span>{' '}
+                    <span className="reading-text rounded-full border border-brand-500/30 bg-brand-50 px-3 py-1 font-extrabold text-brand-700">{c.text}</span>{' '}
                     <ChunkTranslation
                       id={c.id}
                       pt={c.pt}
@@ -402,7 +402,7 @@ export function LessonV2Page({ lesson, practice, onExit }: Props) {
                 {playingLine !== null && <p className="mt-3 font-bold text-brand-600" aria-live="polite">Ouvindo… fala {playingLine + 1} de {lesson.dialogue.length}</p>}
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="book-page space-y-3">
                 {lesson.dialogue.map((line, i) => {
                   const showPt =
                     readingMode === 'bilingual' ||
@@ -423,9 +423,9 @@ export function LessonV2Page({ lesson, practice, onExit }: Props) {
                         className="block w-full text-left"
                       >
                         <span className="mb-1 block text-xs font-extrabold uppercase tracking-wide text-slate-400">{line.name}</span>
-                        <span className="block text-lg font-bold">{line.en}</span>
+                        <span className="reading-text block text-lg font-bold">{line.en}</span>
                       </button>
-                      {showPt && <span className="mt-1 block text-slate-500">{line.pt}</span>}
+                      {showPt && <span className="reading-text mt-1 block text-slate-500">{line.pt}</span>}
                       {readingMode === 'hidden-translation' && !revealedLines.has(i) && (
                         <button
                           onClick={() => setRevealedLines((prev) => new Set(prev).add(i))}
@@ -470,10 +470,10 @@ export function LessonV2Page({ lesson, practice, onExit }: Props) {
         {phase === 'tip' && (
           <div className="space-y-5">
             <p className="text-sm font-extrabold uppercase tracking-wide text-amber-600">Etapa 3 · Micro-dica</p>
-            <div className="rounded-3xl border-2 border-amber-300 bg-amber-50 p-6">
+            <div className="book-page rounded-3xl border-2 border-amber-300 bg-amber-50 p-6">
               <div className="mb-2 text-5xl">💡</div>
               <h2 className="mb-2 text-2xl font-extrabold text-amber-800">{lesson.tip.title}</h2>
-              <p className="text-lg leading-relaxed text-amber-900">{lesson.tip.body}</p>
+              <p className="reading-text text-lg leading-relaxed text-amber-900">{lesson.tip.body}</p>
             </div>
           </div>
         )}
@@ -515,7 +515,7 @@ export function LessonV2Page({ lesson, practice, onExit }: Props) {
                     </li>
                   ))}
                 </ul>
-                <p className="mt-4 rounded-2xl bg-slate-50 p-3 text-slate-600">
+                <p className="reading-text mt-4 rounded-2xl bg-slate-50 p-3 text-slate-600">
                   <b>Exemplo:</b> {lesson.production.exampleEn}
                   <button
                     onClick={() => speak(lesson.production.exampleEn, ttsRate)}

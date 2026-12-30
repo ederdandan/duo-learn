@@ -152,6 +152,166 @@ html[data-contrast='high'] :focus-visible {
   outline-width: 4px;
 }
 
+/* ---------- Tema Livro (modo leitura, v2.2) ---------- */
+/* Página de livro: papel sépia quente, tinta marrom-escura, serifada nos
+   textos de leitura (.reading-text) e nos títulos, linha mais espaçada e
+   cartões de texto como página (.book-page). Sem fonte externa: serifadas
+   do aparelho (Georgia/Palatino), funciona offline. Contraste medido:
+   texto principal 11,1 sobre o papel e 12,5 sobre o cartão; secundário
+   5,6/6,4; feedback certo 6,0 e errado 6,5 sobre os fundos tingidos. */
+html[data-theme='book'] {
+  color-scheme: light;
+  --font-serif: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', 'Times New Roman', serif;
+  --color-slate-50: #f6ecd9;
+  --color-slate-100: #efe0c8;
+  --color-slate-200: #e0cda9;
+  --color-slate-300: #cdb28a;
+  --color-slate-400: #77603f;
+  --color-slate-500: #6f5940;
+  --color-slate-600: #5d4a36;
+  --color-slate-700: #4a3a2a;
+  --color-slate-800: #3b2f23;
+  --color-slate-900: #2e2419;
+  /* Destaque continua o escolhido, mas o fundo tingido vira papel marcado. */
+  --color-brand-50: #f8efdb;
+  --color-brand-100: #efdcb4;
+  --color-emerald-50: #e9efd9;
+  --color-emerald-100: #dde8c6;
+  --color-emerald-200: #c3d4a4;
+  --color-emerald-400: #7d9b57;
+  --color-emerald-500: #5b7a3a;
+  --color-emerald-700: #3f6212;
+  --color-rose-50: #f7e6d8;
+  --color-rose-100: #f7e0d2;
+  --color-rose-200: #eec3ac;
+  --color-rose-300: #dfa183;
+  --color-rose-400: #bc6242;
+  --color-rose-500: #a34a2e;
+  --color-rose-700: #8c2f1b;
+  --color-amber-50: #f7ead0;
+  --color-amber-100: #f3dfb6;
+  --color-amber-300: #dfc08a;
+  --color-amber-400: #c99b4a;
+  --color-sky-50: #ece7d6;
+  --color-sky-100: #e2dcc4;
+  --color-sky-200: #c9c2a4;
+  --color-sky-300: #a8b3a4;
+  --color-sky-400: #7d9186;
+  --color-sky-500: #5f7f78;
+  --color-sky-600: #4c6a63;
+  --color-orange-50: #f8e8d5;
+  --color-orange-400: #c47a3d;
+  --color-violet-50: #f1e8dc;
+  --color-violet-100: #e7dbc8;
+}
+/* Destaque escolhido, em versão tinta de livro: distinguível, sem neon.
+   Branco sobre o 600 continua passando em contraste em todas. */
+html[data-theme='book'] {
+  --color-brand-500: #7a5aa8;
+  --color-brand-600: #65478f;
+  --color-brand-700: #513873;
+}
+html[data-theme='book'][data-accent='verde'] {
+  --color-brand-500: #527a45;
+  --color-brand-600: #406334;
+  --color-brand-700: #33502a;
+}
+html[data-theme='book'][data-accent='azul'] {
+  --color-brand-500: #48748c;
+  --color-brand-600: #375d72;
+  --color-brand-700: #2c4a5c;
+}
+html[data-theme='book'][data-accent='laranja'] {
+  --color-brand-500: #b05c33;
+  --color-brand-600: #934a28;
+  --color-brand-700: #783c20;
+}
+html[data-theme='book'][data-accent='rosa'] {
+  --color-brand-500: #a85a78;
+  --color-brand-600: #8c4763;
+  --color-brand-700: #733950;
+}
+html[data-theme='book'] body {
+  /* Grão de papel bem sutil, sem prejudicar a leitura. */
+  background-image:
+    radial-gradient(ellipse at 50% -10%, rgb(255 250 240 / 0.55), transparent 60%),
+    repeating-linear-gradient(0deg, rgb(120 90 50 / 0.018) 0 1px, transparent 1px 3px);
+}
+html[data-theme='book'] .bg-white {
+  background-color: #fffaf0;
+}
+html[data-theme='book'] .hover\:bg-white:hover {
+  background-color: #fdf3df;
+}
+html[data-theme='book'] .bg-white\/60 {
+  background-color: rgb(255 250 240 / 0.65);
+}
+/* Textos coloridos ganham versão tinta-quente, distinguível sem neon. */
+html[data-theme='book'] .text-emerald-500,
+html[data-theme='book'] .text-emerald-600,
+html[data-theme='book'] .text-emerald-700,
+html[data-theme='book'] .text-emerald-800 {
+  color: #3f6212;
+}
+html[data-theme='book'] .text-rose-500,
+html[data-theme='book'] .text-rose-600,
+html[data-theme='book'] .text-rose-700,
+html[data-theme='book'] .text-rose-800,
+html[data-theme='book'] .hover\:text-rose-600:hover {
+  color: #8c2f1b;
+}
+html[data-theme='book'] .text-amber-500,
+html[data-theme='book'] .text-amber-600,
+html[data-theme='book'] .text-amber-700,
+html[data-theme='book'] .text-amber-800,
+html[data-theme='book'] .text-amber-900,
+html[data-theme='book'] .hover\:text-amber-700:hover {
+  color: #7c4a12;
+}
+html[data-theme='book'] .text-sky-500,
+html[data-theme='book'] .text-sky-600,
+html[data-theme='book'] .text-sky-700 {
+  color: #33566b;
+}
+html[data-theme='book'] .text-orange-500,
+html[data-theme='book'] .text-orange-600,
+html[data-theme='book'] .text-orange-700 {
+  color: #9a4a1f;
+}
+html[data-theme='book'] .text-violet-700 {
+  color: #5b4636;
+}
+html[data-theme='book'] ::selection {
+  background: #efdcb4;
+}
+/* Serifada e respiro de leitura: só no Livro, os outros temas não mudam. */
+html[data-theme='book'] h1,
+html[data-theme='book'] h2,
+html[data-theme='book'] .reading-text {
+  font-family: var(--font-serif);
+}
+html[data-theme='book'] .reading-text {
+  line-height: 1.75;
+  letter-spacing: 0.01em;
+}
+/* Cartão de texto vira página: coluna confortável, margem e sombra de folha. */
+html[data-theme='book'] .book-page {
+  max-width: 40rem;
+  margin-inline: auto;
+  box-shadow: 0 1px 2px rgb(90 64 32 / 0.12), 0 10px 28px -18px rgb(90 64 32 / 0.45);
+}
+/* Contraste reforçado no Livro: tinta mais escura, papel continua papel. */
+html[data-theme='book'][data-contrast='high'] {
+  --color-slate-400: #5a4630;
+  --color-slate-500: #4a3826;
+  --color-slate-600: #3d2d1e;
+  --color-slate-700: #33261a;
+  --color-slate-800: #2a1f14;
+  --color-slate-900: #241a10;
+  --color-slate-200: #b99c72;
+  --color-slate-300: #a4835a;
+}
+
 /* ---------- Reduzir animações ---------- */
 html[data-motion='reduce'] *,
 html[data-motion='reduce'] *::before,

@@ -4,7 +4,7 @@
 // - Assets /assets/ (hash no nome): cache primeiro.
 // - Ao ativar versão nova, apaga caches antigos e assume as abas.
 
-const CACHE = 'duo-learn-v2.1.0';
+const CACHE = 'duo-learn-v2.2.0';
 const MATCH = { ignoreVary: true, ignoreSearch: false };
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 

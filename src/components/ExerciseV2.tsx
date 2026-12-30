@@ -117,7 +117,7 @@ function Gap({ exercise, locked, onReady }: SubProps<Extract<ExerciseV2Type, { t
   return (
     <div className="space-y-6">
       <p className="text-sm font-extrabold uppercase tracking-wide text-brand-600">Complete a frase</p>
-      <p className="rounded-2xl border-2 border-dashed border-slate-300 bg-white p-5 text-2xl font-bold leading-relaxed">
+      <p className="reading-text rounded-2xl border-2 border-dashed border-slate-300 bg-white p-5 text-2xl font-bold leading-relaxed">
         {before}
         <span className="mx-1 inline-block min-w-20 border-b-4 border-brand-500 px-2 text-center text-brand-700">
           {picked !== null ? options[picked].text : '____'}
@@ -222,7 +222,7 @@ function ListenWrite({
       <p className="text-sm font-extrabold uppercase tracking-wide text-brand-600">Ouça e escreva</p>
       <h2 className="text-2xl font-extrabold">{muted ? 'Som desligado: leia e copie a frase' : 'Toque para ouvir e escreva o que ouviu'}</h2>
       {muted ? (
-        <p className="rounded-2xl border-2 border-slate-200 bg-white p-5 text-2xl font-bold">{exercise.phraseEn}</p>
+        <p className="reading-text rounded-2xl border-2 border-slate-200 bg-white p-5 text-2xl font-bold">{exercise.phraseEn}</p>
       ) : (
         <div className="flex gap-3">
           <button

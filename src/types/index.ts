@@ -219,7 +219,7 @@ export interface Unit {
 
 // ---------- Preferências (v2.1: temas, fonte, modos de leitura) ----------
 
-export type ThemePref = 'system' | 'light' | 'dark';
+export type ThemePref = 'system' | 'light' | 'dark' | 'book';
 export type AccentPref = 'roxo' | 'verde' | 'azul' | 'laranja' | 'rosa';
 /** Como a transcrição/textos da lição aparecem depois da escuta sem texto. */
 export type ReadingMode = 'listen-read' | 'english' | 'bilingual' | 'hidden-translation';

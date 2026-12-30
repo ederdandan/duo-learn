@@ -171,3 +171,44 @@ Sem prova (só o celular do Eder confirma): TTS real com destaque
 acompanhando a fala, microfone, iOS/autoplay da historinha automática,
 instalação/atualização por cima da v2.0.0 e se a família acha os ajustes
 sem explicação.
+
+## v2.2.0 — tema Livro, modo leitura (30/12/2026)
+
+Pedido do Eder: "Add o tema modo leitura como se fosse ler livro". Novo tema
+**Livro** na mesma folha de temas dos Ajustes (Perfil → Ajustes → Tema), ao
+lado de seguir o aparelho/claro/escuro, preferência por perfil como as demais:
+
+- **Página de livro**: fundo papel sépia quente com grão sutil, tinta
+  marrom-escura, cartões em papel mais claro com sombra de folha e coluna de
+  leitura confortável (máx. 40rem) nos cartões de texto.
+- **Serifada de leitura** (Georgia/Palatino do aparelho, sem fonte externa —
+  offline continua) no diálogo/transcrição, micro-dica, blocos aprendidos,
+  frases dos exercícios e títulos; linha espaçada (1.75) nos textos de
+  leitura. Botões e navegação continuam na fonte do app.
+- **Paleta quente coerente**: certo vira verde-oliva, errado terracota,
+  destaque escolhido em versão tinta (os 5 acentos), corações e progresso
+  distinguíveis sem neon sobre o papel. Contraste medido: texto principal
+  11,36 sobre o papel; tradução 5,78; feedback de erro 6,52; rótulo de
+  destaque 6,44. Com contraste reforçado ligado, a tinta escurece e o papel
+  continua papel (tradução 9,74).
+- Funciona com os 4 modos de leitura (escuta sem texto preservada em todos;
+  destaque da fala em papel marcado), fonte A−/A+ nos 5 degraus, reduzir
+  animações, 60+ fonte máxima, desktop e paisagem. Migração do estado
+  v2.1.0 sem perder progresso/preferências; tema inválido cai no padrão.
+
+Testes: 26 testes de regra (tema Livro incluído: resolve sempre para Livro,
+preferência salva e inválida tratada); `scripts/playtest-book.mjs` com 28
+verificações — lição completa no Livro em 390×844 (escuta, transcrição,
+erro, dica, produção, tela final), modos de leitura no papel, contraste
+reforçado, escolher Livro na folha persistindo após recarregar com XP
+preservado, troca Livro→escuro→claro sem resíduo de papel, 60+ fonte máxima
+em paisagem com botão principal visível e desktop; 16 screenshots olhadas.
+Regressão: playtest de preferências da v2.1 (34 verificações), playtest das
+4 trilhas e bateria de 26 sessões.
+
+Defeito achado e corrigido no caminho: roxo/azul vivos do destaque e do
+cartão de revisão destoavam do papel — paleta de destaque ganhou versão
+tinta dentro do tema Livro e foi retestada nos prints.
+
+Sem prova (só o celular do Eder confirma): TTS real com destaque da fala,
+microfone, iOS e atualização por cima da v2.1.0 instalada.

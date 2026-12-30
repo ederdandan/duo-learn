@@ -20,6 +20,7 @@ export const THEME_OPTIONS: Array<{ id: ThemePref; label: string; hint: string }
   { id: 'system', label: 'Seguir o aparelho', hint: 'Claro ou escuro conforme o celular' },
   { id: 'light', label: 'Claro', hint: 'Fundo claro, sempre' },
   { id: 'dark', label: 'Escuro', hint: 'Fundo escuro, bom à noite' },
+  { id: 'book', label: 'Livro', hint: 'Papel sépia e letra de livro, pra ler com calma' },
 ];
 
 export const ACCENT_OPTIONS: Array<{ id: AccentPref; label: string; swatch: string }> = [
@@ -86,8 +87,8 @@ export function voiceRateLabel(value: number): string {
   return VOICE_RATE_OPTIONS.find((o) => o.value === value)?.label ?? 'Normal da trilha';
 }
 
-/** Tema efetivo: 'system' segue o aparelho; claro/escuro mandam. */
-export function resolveTheme(pref: ThemePref, systemDark: boolean): 'light' | 'dark' {
+/** Tema efetivo: 'system' segue o aparelho; claro/escuro/livro mandam. */
+export function resolveTheme(pref: ThemePref, systemDark: boolean): 'light' | 'dark' | 'book' {
   return pref === 'system' ? (systemDark ? 'dark' : 'light') : pref;
 }
 
@@ -104,7 +105,7 @@ export function normalizePrefs(raw: unknown): Prefs {
   const p = (raw && typeof raw === 'object' ? raw : {}) as Partial<Prefs>;
   const voice = VOICE_RATE_OPTIONS.some((o) => o.value === p.voiceRate) ? p.voiceRate! : DEFAULT_PREFS.voiceRate;
   return {
-    theme: oneOf(p.theme, ['system', 'light', 'dark'] as const, DEFAULT_PREFS.theme),
+    theme: oneOf(p.theme, ['system', 'light', 'dark', 'book'] as const, DEFAULT_PREFS.theme),
     accent: oneOf(p.accent, ['roxo', 'verde', 'azul', 'laranja', 'rosa'] as const, DEFAULT_PREFS.accent),
     fontStep: clampStep(p.fontStep),
     readingMode: oneOf(
