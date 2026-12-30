@@ -28,13 +28,20 @@ type Phase = 'intro' | 'listen' | 'exercise' | 'tip' | 'production' | 'done' | '
 
 export function LessonV2Page({ lesson, practice, onExit }: Props) {
   const { active, updateActive } = useStore();
-  const [phase, setPhase] = useState<Phase>('intro');
+  // Retoma de onde parou se saiu no meio desta lição.
+  const [saved] = useState(() => {
+    const s = active?.lessonInProgress;
+    if (!s || s.levelId !== lesson.id || s.practice !== practice) return null;
+    const queue = s.queue.map(Number).filter((i) => i >= 0 && i < lesson.exercises.length);
+    return queue.length && s.idx < queue.length ? { queue, idx: s.idx, mistakes: s.mistakes } : null;
+  });
+  const [phase, setPhase] = useState<Phase>(saved ? 'exercise' : 'intro');
   const [heardDialogue, setHeardDialogue] = useState(false);
   const [showTranscript, setShowTranscript] = useState(false);
   const [playingLine, setPlayingLine] = useState<number | null>(null);
-  const [queue, setQueue] = useState<number[]>(() => lesson.exercises.map((_, i) => i));
-  const [idx, setIdx] = useState(0);
-  const [mistakes, setMistakes] = useState(0);
+  const [queue, setQueue] = useState<number[]>(() => saved?.queue ?? lesson.exercises.map((_, i) => i));
+  const [idx, setIdx] = useState(saved?.idx ?? 0);
+  const [mistakes, setMistakes] = useState(saved?.mistakes ?? 0);
   const [checker, setChecker] = useState<(() => boolean) | null>(null);
   const [answerText, setAnswerText] = useState('');
   const [spokenText, setSpokenText] = useState('');
