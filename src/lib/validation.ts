@@ -30,10 +30,33 @@ const CONTRACTIONS: Record<string, string> = {
   "you'll": 'you will',
   "i'd": 'i would',
   "i've": 'i have',
+  // formas sem apóstrofo (digitação no celular e anyOf do conteúdo)
+  cant: 'can not',
+  dont: 'do not',
+  doesnt: 'does not',
+  didnt: 'did not',
+  isnt: 'is not',
+  arent: 'are not',
+  wont: 'will not',
+  wouldnt: 'would not',
+  couldnt: 'could not',
+  shouldnt: 'should not',
+  havent: 'have not',
+  hasnt: 'has not',
+  lets: 'let us',
+  thats: 'that is',
+  im: 'i am',
+  youre: 'you are',
+  shes: 'she is',
+  hes: 'he is',
+  whats: 'what is',
+  ill: 'i will',
+  youll: 'you will',
+  ive: 'i have',
 };
 
 export function normalize(text: string) {
-  let t = (text ?? '').toLowerCase().replace(/[’`]/g, "'");
+  let t = (text ?? '').toLowerCase().replace(/[’`]/g, "'").replace(/\bid like\b/g, 'i would like');
   for (const [k, v] of Object.entries(CONTRACTIONS)) {
     t = t.replace(new RegExp(`\\b${k}\\b`, 'g'), v);
   }

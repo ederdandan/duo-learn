@@ -23,8 +23,8 @@ const TRACKS = [
   },
   {
     id: 'adults', label: 'Adultos', wrongFirst: 'Um café',
-    comp: 'Um suco de laranja', gap: "I'd", bank: ['Can', 'I', 'have', 'an', 'orange', 'juice'],
-    listen: 'How much is it', speak: "I'd like a cheese sandwich, please",
+    comp: 'Um suco de laranja', gap: "I'd", bank: ["I'd", 'like', 'a', 'cheese', 'sandwich', 'please'],
+    listen: 'Can I have an orange juice', speak: 'How much is it',
     production: "I'd like a coffee, please. How much is it?",
   },
   {

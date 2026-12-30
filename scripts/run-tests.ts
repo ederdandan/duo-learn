@@ -234,7 +234,7 @@ test('merge de backup não descarta progresso mais novo e relata', () => {
 
 // ---------- Gerador sob demanda ----------
 test('gerador só usa chunk aprendido', () => {
-  const learned = chunksById(['adults-c-id-like', 'adults-c-how-much']);
+  const learned = chunksById(lessonsFor('adults')[0].chunks.filter((c) => /like|much/.test(c.text)).map((c) => c.id));
   const exercises = generateTraining(learned, 'seed-1');
   assert.ok(exercises.length >= 4);
   const blob = JSON.stringify(exercises).toLowerCase();

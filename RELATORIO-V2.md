@@ -1,0 +1,107 @@
+# Duo Learn v2.0.0 — relatório de entrega e testes (29–30/12/2026)
+
+Autorização do Eder (29/12/2026 à noite): deixar o app 100% funcionando,
+subir no GitHub Pages, rodar bateria de pelo menos 20 testes de carga,
+corrigir o que aparecer. Ele testa no aparelho em 30/12/2026.
+
+## O que entrou
+
+- **4 trilhas** (Crianças, Adolescentes nova, Adultos, 60+) × **20 lições A1**
+  em micro-histórias = 80 lições, 3 chunks novos por lição com reaparição
+  programada, diálogo-escuta sem texto → prática guiada (5 exercícios) →
+  micro-dica → produção guiada por checklist no aparelho, sem IA.
+- **Eixo de nível**: perfil guarda trilha + nível; nivelamento curto sem
+  punição ou autodeclaração; A2/B1 aparecem como "em breve — comece pelo A1"
+  (estrutura pronta, conteúdo é a próxima etapa rumo às 40 lições/trilha/nível).
+- **Pacote A inteiro**: áudio da resposta só depois de responder; validação
+  nunca aceita frase sem a negação (fronteira de palavra); missões sempre
+  viáveis (combo persiste no dia, revisão só vencida, treino não farma
+  missão); subir limite de corações não enche na hora; erro ao salvar avisa;
+  dado corrompido preservado, nunca sobrescrito; versão 2.0.0 visível +
+  buscar atualização.
+- **Banco local**: chave `duo-learn:v2` versionada, migração da v1 sem perder
+  perfis/XP/progresso (chave v1 nunca apagada), duas abas com merge por
+  evento `storage`, backup exportar/importar com merge que relata o que
+  entrou, histórico podado.
+- **Prática sob demanda**: gerador local recombina só chunks aprendidos
+  (offline, custo zero), XP de treino decrescente (10→…→0), revisão
+  espaçada Leitner, as 360 perguntas antigas viraram banco de revisão/treino,
+  ranking separado por trilha.
+- **PWA/privacidade**: SW novo sem misturar versões, offline do núcleo,
+  microfone exige rede e a tela avisa (digitar é equivalente), GoatCounter e
+  Google Fonts **removidos** — zero rastreador/fonte externa no build.
+- **Validador no build**: contagem, ids únicos, chunks=3, exercícios=5 na
+  ordem, answerIndex, wordbank contém a resposta, checklist, negação nas
+  alternativas, diálogo 4–6, reaparição válida, missão viável. Build falha
+  se violar.
+
+## Bateria de testes
+
+- **21 testes de regra** (`npm test`): negação/fronteira/alternativas,
+  checklist, corações, missões viáveis, combo, XP decrescente, migração
+  v1→v2, corrompido preservado, erro ao salvar, poda, merge de backup,
+  gerador só com chunk aprendido, nivelamento. **21/21 verdes.**
+- **Playtest** (`scripts/playtest.mjs`): 1 lição completa por trilha em
+  390×844 (erro proposital em Adultos voltando no fim), treino sob demanda,
+  ranking, perfil, desktop 1280×800, paisagem 844×390, ~40 screenshots
+  olhadas. **OK, sem erro de console nem overflow.**
+- **Bateria de sessões/carga local** (`scripts/battery.mjs`): **26 sessões,
+  26/26 OK** na rodada final:
+  1–4. Lição 1 completa das 4 trilhas (390×844)
+  5. Erro volta no fim e entra na revisão
+  6. Fala sem negação recusada ("I can" × "I can't")
+  7. Produção incompleta → feedback do que faltou → completa
+  8. Corações zerando sem travamento
+  9. Mudo ligado libera transcrição
+  10. Recarregar no meio da lição retoma
+  11. Nivelamento curto sem punição
+  12. A2/B1 honestos, sem botão morto
+  13. Backup velho importado não descarta progresso mais novo
+  14. Migração v1→v2 preserva perfil e 340 XP, chave v1 intacta
+  15. Dado corrompido preservado em cópia, nunca sobrescrito
+  16. Duas abas: progresso de uma não apaga a outra
+  17. Offline: recarrega sem rede e abre
+  18. Desktop 1280×800 jogável
+  19. Paisagem 844×390 no 60+ sem overflow
+  20. Carga local: 8 perfis, histórico de 200 itens/perfil, 150 revisões/
+      perfil, 180 KB de estado — abriu em ~0,55 s
+  21. Treino sob demanda repetido: XP anunciado 10 → 6 → 2 (sem farm)
+  22. Ranking separado por trilha
+  23. Revisão vencida abre e responde
+  24–25. Lição 20 completa (fim da trilha) em Crianças e Adultos
+  26. 60+ com fonte de 20px
+
+  Carga foi local/simulada, como combinado — nada de martelar o GitHub Pages.
+
+## Defeitos achados no caminho e corrigidos
+
+- Validador × conteúdo: contrações sem apóstrofo ("cant", "dont", "id like")
+  não casavam com a normalização — normalizador aprendeu as formas e a
+  trava de negação passou a reconhecê-las; wordbank com tile "I'd" agora
+  conta como "i"+"would" na conferência.
+- Conteúdo: gap da teens-08 tinha distratores duplicados ("I'm"/"I am") —
+  trocado por "I is".
+- Teste do gerador usava ids da lição-semente — atualizado para os ids reais.
+- Bateria (script, não app): erro proposital fora de ordem e seletor sem
+  `exact` casando "speak"/"speaks" — corrigidos e rodada refeita 26/26.
+- Na frente do app: overflow no formulário do Perfil, rótulo cortado no
+  60+, escuta em paisagem atrás do rodapé — corrigidos e retestados.
+
+## Sem prova (só o celular do Eder confirma)
+
+TTS real e diferença de tom entre falantes do diálogo, microfone de verdade
+(headless só exercitou digitar), iOS/Safari (autoplay de voz), instalação
+PWA e atualização por cima da v1 instalada, e se a família entende o formato
+novo sem explicação.
+
+## Pendências honestas / próximos passos
+
+- A2/B1 ainda sem conteúdo (tela diz isso); meta de 40 lições/trilha/nível
+  segue como v2.1+ (hoje: 20 A1/trilha + banco de revisão das 360 antigas).
+- Adolescentes não tem banco antigo — a revisão dela nasce dos erros v2.
+- `reappearsIn` é reaparição programada; o reuso literal nos diálogos existe
+  (medido nas frentes de conteúdo), mas nem todo chunk reaparece
+  textualmente nas 2 lições-alvo — a revisão espaçada cobre o retorno.
+- Paisagem na escuta do 60+ ainda pede rolagem curta até "Revelar o texto".
+- Bundle ~492 KB (134 KB gzip) com as 80 lições embutidas — aceitável pro
+  Pages/offline; fatiar por trilha é melhoria futura se pesar no aparelho.

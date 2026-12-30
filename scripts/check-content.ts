@@ -133,7 +133,7 @@ for (const track of Object.keys(lessonsV2) as Track[]) {
       if (e.type === 'comprehension' && e.options.length !== 4) errors.push(`${eat}: compreensão precisa de 4 opções`);
       if (e.type === 'gap' && !e.sentenceEn.includes('___')) errors.push(`${eat}: sentenceEn sem ___`);
       if (e.type === 'wordbank') {
-        const pool = e.words.map(normalize);
+        const pool = e.words.flatMap(wordsOf);
         for (const w of wordsOf(e.answerEn)) {
           const i2 = pool.indexOf(w);
           if (i2 < 0) errors.push(`${eat}: wordbank não contém "${w}" da resposta`);
@@ -172,7 +172,7 @@ const lessonIds = new Set(allLessonsV2.map((l) => l.id));
 for (const lesson of allLessonsV2) {
   for (const c of lesson.chunks) {
     for (const target of c.reappearsIn) {
-      if (!lessonIds.has(target)) errors.push(`v2 ${lesson.id}: chunk ${c.id} reaparece em lição inexistente "${target}"`);
+      if (target !== 'revisao' && !lessonIds.has(target)) errors.push(`v2 ${lesson.id}: chunk ${c.id} reaparece em lição inexistente "${target}"`);
     }
   }
 }
