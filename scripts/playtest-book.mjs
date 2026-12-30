@@ -196,7 +196,7 @@ for (const mode of ['hidden-translation', 'listen-read', 'english']) {
   const { ctx, page } = await newSeededPage({ ...BASE_PREFS, theme: 'dark', xp: 340 }, { extra: { xp: 340 } });
   await page.getByRole('button', { name: /Perfil/ }).click();
   await page.waitForTimeout(400);
-  check((await page.locator('body').innerText()).includes('2.3.0'), 'versão 2.3.0 visível no Perfil');
+  check((await page.locator('body').innerText()).includes('2.4.0'), 'versão 2.4.0 visível no Perfil');
   await page.getByRole('button', { name: /Tema:/ }).click();
   await page.waitForTimeout(300);
   await shot(page, 'v22-settings-theme-sheet');

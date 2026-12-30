@@ -4,7 +4,7 @@
 // - Assets /assets/ (hash no nome): cache primeiro.
 // - Ao ativar versão nova, apaga caches antigos e assume as abas.
 
-const CACHE = 'duo-learn-v2.3.0';
+const CACHE = 'duo-learn-v2.4.0';
 const MATCH = { ignoreVary: true, ignoreSearch: false };
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
@@ -94,4 +94,40 @@ self.addEventListener('fetch', (event) => {
       }
     })(),
   );
+});
+
+// ===== Lembrete diário (push da Central de Avisos) =====
+self.addEventListener('push', (event) => {
+  let dados = {};
+  try { dados = event.data?.json() ?? {}; } catch { dados = { body: event.data?.text() }; }
+  event.waitUntil(
+    self.registration.showNotification(dados.title || 'Hora de praticar inglês 🇬🇧', {
+      body: dados.body || 'Sua historinha de hoje te espera. Toque para fazer a lição do dia.',
+      icon: new URL('icons/icon-192.png', self.registration.scope).href,
+      badge: new URL('icons/icon-192.png', self.registration.scope).href,
+      tag: dados.tipo && dados.data ? `duo-learn-${dados.tipo}-${dados.data}` : 'duo-learn-lembrete',
+      data: { url: dados.url || './#estudar' },
+    }),
+  );
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const destino = new URL(event.notification.data?.url || './#estudar', self.registration.scope).href;
+  event.waitUntil(
+    (async () => {
+      const janelas = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const base = new URL('./', self.registration.scope).pathname;
+      const aberta = janelas.find((c) => new URL(c.url).pathname.startsWith(base));
+      if (aberta) {
+        await aberta.focus();
+        if ('navigate' in aberta) await aberta.navigate(destino).catch(() => {});
+      } else {
+        await clients.openWindow(destino);
+      }
+    })(),
+  );
+});
+self.addEventListener('pushsubscriptionchange', (event) => {
+  const opcoes = event.oldSubscription?.options;
+  if (opcoes) event.waitUntil(self.registration.pushManager.subscribe(opcoes).catch(() => {}));
 });

@@ -431,4 +431,37 @@ test('texto falado: pontuação garantida, abreviação aberta, frase longa queb
   assert.equal(friendlyVoiceName(V('Google US English', 'en-US')), 'Google — inglês dos EUA');
 });
 
+
+// ---------- Notificações push (v2.4) ----------
+import { DEFAULT_NOTIF, horaNotifValida, normalizeNotifPrefs, prefsCentral, suportePush } from '../src/lib/notificacoes';
+test('notificações: padrão desligado às 19:00 e migração v2.3 sem perder nada', () => {
+  assert.deepEqual(normalizeNotifPrefs(undefined), DEFAULT_NOTIF);
+  assert.deepEqual(normalizeNotifPrefs(null), DEFAULT_NOTIF);
+  const antes = parseState({ profiles: [{ id: 'x', name: 'X', xp: 120 }], settings: { muted: true } });
+  assert.equal(antes.profiles[0].xp, 120);
+  assert.equal(antes.settings.muted, true);
+  assert.deepEqual(antes.settings.notificacoes, DEFAULT_NOTIF);
+  const depois = parseState({
+    profiles: [{ id: 'x', name: 'X', xp: 120 }],
+    settings: { notificacoes: { ativo: true, hora: '07:30', naoAvisarSeEstudou: false } },
+  });
+  assert.deepEqual(depois.settings.notificacoes, { ativo: true, hora: '07:30', naoAvisarSeEstudou: false });
+});
+test('notificações: hora inválida cai no padrão e prefs da Central têm o formato certo', () => {
+  assert.equal(horaNotifValida('19:00'), true);
+  assert.equal(horaNotifValida('24:00'), false);
+  assert.equal(normalizeNotifPrefs({ ativo: true, hora: '25:99' }).hora, '19:00');
+  assert.deepEqual(prefsCentral({ ativo: true, hora: '07:30', naoAvisarSeEstudou: true }), {
+    tipos: { lembrete: { ativo: true, hora: '07:30' } },
+    naoAvisarSeAbriu: true,
+  });
+});
+test('notificações: iPhone sem instalar explica, com suporte libera', () => {
+  const base = { sw: true, push: true, notification: true, ios: false, standalone: false };
+  assert.equal(suportePush(base), 'ok');
+  assert.equal(suportePush({ ...base, push: false, ios: true }), 'ios-instalar');
+  assert.equal(suportePush({ ...base, push: false, ios: true, standalone: true }), 'sem-suporte');
+  assert.equal(suportePush({ ...base, sw: false }), 'sem-suporte');
+});
+
 console.log(`\n${passed} testes passaram${process.exitCode ? ' (com falhas acima)' : ' ✔'}`);

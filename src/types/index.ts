@@ -258,6 +258,9 @@ export interface AppState {
     /** Espelho das preferências do último perfil ativo (tela de perfis). */
     prefs: Prefs;
     prefsUpdatedAt: number;
+    /** Lembrete diário push (v2.4): por APARELHO, como nos outros apps da
+     * Central de Avisos — a inscrição push é do celular, não do perfil. */
+    notificacoes: import('../lib/notificacoes').NotifPrefs;
   };
 }
 

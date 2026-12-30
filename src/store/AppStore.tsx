@@ -5,6 +5,14 @@ import { refreshProfile } from '../lib/rules';
 import { ensureQuests } from '../lib/quests';
 import { initSpeechVoices, setMuted, setPreferredVoice, setVoiceRateMultiplier } from '../lib/speech';
 import { setSoundEffects } from '../lib/sounds';
+import {
+  avisarEstudouHoje,
+  permissaoNotif,
+  sincronizarNotif,
+  suportePush,
+  type NotifPrefs,
+} from '../lib/notificacoes';
+import { todayKey } from '../lib/dates';
 
 interface Store {
   state: AppState;
@@ -22,6 +30,8 @@ interface Store {
   setMutedSetting: (muted: boolean) => void;
   /** Atualiza preferências do perfil ativo e o espelho do aparelho. */
   updatePrefs: (patch: Partial<Prefs>) => void;
+  /** Atualiza o lembrete push do aparelho (v2.4). */
+  updateNotificacoes: (patch: Partial<NotifPrefs>) => void;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -56,6 +66,45 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setPreferredVoice(activePrefs.voiceURI ?? null);
     setSoundEffects(activePrefs.soundEffects);
   }, [activePrefs.voiceRate, activePrefs.voiceURI, activePrefs.soundEffects]);
+
+  // Notificações (v2.4): auto-cura ao abrir — ligado + permissão, mas a
+  // inscrição caiu ou o horário mudou em outra aba → sincroniza com a
+  // Central. Só na abertura: mudar o horário nos Ajustes sincroniza lá e
+  // rearma o aviso de hoje, sem este efeito desfazer o rearme.
+  const notifCfg = state.settings.notificacoes;
+  const notifRef = useRef(notifCfg);
+  notifRef.current = notifCfg;
+  const estudouHoje = state.profiles.some(
+    (p) => p.lastActiveDate === todayKey() || (p.dailyDate === todayKey() && p.dailyXp > 0),
+  );
+  const estudouRef = useRef(estudouHoje);
+  estudouRef.current = estudouHoje;
+  useEffect(() => {
+    const cfg = notifRef.current;
+    if (!cfg.ativo || suportePush() !== 'ok' || permissaoNotif() !== 'granted') return;
+    (async () => {
+      try {
+        await sincronizarNotif(cfg, 'atualizar');
+        if (estudouRef.current && cfg.naoAvisarSeEstudou) await avisarEstudouHoje();
+      } catch {
+        // sem rede agora: a próxima abertura tenta de novo
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Estudou hoje (lição/treino/revisão concluído) → avisa a Central pra não
+  // mandar o lembrete. Só quando vira "estudou", pra não desfazer o rearme
+  // de quem muda o horário depois de estudar (pra testar, por exemplo).
+  const estudouAnterior = useRef(estudouHoje);
+  useEffect(() => {
+    const virou = estudouHoje && !estudouAnterior.current;
+    estudouAnterior.current = estudouHoje;
+    const cfg = notifRef.current;
+    if (!virou || !cfg.ativo || !cfg.naoAvisarSeEstudou) return;
+    if (suportePush() !== 'ok' || permissaoNotif() !== 'granted') return;
+    avisarEstudouHoje().catch(() => {});
+  }, [estudouHoje]);
 
   useEffect(() => {
     const serialized = JSON.stringify(state);
@@ -115,6 +164,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         setRaw((s) => ({
           ...s,
           profiles: s.profiles.map((p) => (p.id === s.activeProfileId ? ensureQuests(stamp(fn(p))) : p)),
+        })),
+      updateNotificacoes: (patch) =>
+        setRaw((s) => ({
+          ...s,
+          settings: {
+            ...s.settings,
+            notificacoes: { ...s.settings.notificacoes, ...patch },
+            prefsUpdatedAt: Date.now(),
+          },
         })),
       setMutedSetting: (muted) =>
         setRaw((s) => ({ ...s, settings: { ...s.settings, muted, prefsUpdatedAt: Date.now() } })),

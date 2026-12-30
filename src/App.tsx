@@ -78,6 +78,20 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [tab, screen]);
 
+  // Clique no lembrete push abre em ./#estudar: cai na trilha (lição do dia),
+  // mesmo se o app já estava aberto noutra aba/tela.
+  useEffect(() => {
+    const irEstudar = () => {
+      if (window.location.hash === '#estudar') {
+        setTab('path');
+        setScreen(null);
+      }
+    };
+    irEstudar();
+    window.addEventListener('hashchange', irEstudar);
+    return () => window.removeEventListener('hashchange', irEstudar);
+  }, []);
+
   const warnings = (
     <>
       {loadWarning && (

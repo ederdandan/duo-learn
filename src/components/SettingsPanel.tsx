@@ -23,6 +23,17 @@ import {
   type VoiceTier,
 } from '../lib/speech';
 import type { Prefs } from '../types';
+import {
+  avisarEstudouHoje,
+  desligarNotif,
+  ligarNotif,
+  permissaoNotif,
+  sincronizarNotif,
+  statusNotif,
+  suportePush,
+  testarNotif,
+} from '../lib/notificacoes';
+import { todayKey } from '../lib/dates';
 
 // Ajustes em seções (padrão da família de apps do Eder): cada linha mostra
 // o valor atual e abre uma folha com uma escolha por vez. Preferências são
@@ -137,6 +148,8 @@ export function SettingsPanel() {
           last
         />
       </Section>
+
+      <NotificacoesSection />
 
       <Section title="📱 Aparelho" hint="Tudo fica salvo só aqui, sem cadastro.">
         <InfoRow
@@ -495,5 +508,159 @@ function VoiceOption({
         <Play className="size-5" aria-hidden />
       </button>
     </div>
+  );
+}
+
+/**
+ * Lembrete diário push (v2.4), pela Central de Avisos — mesmo fluxo do
+ * Liturgia do Dia e do Orações Católicas. É por aparelho (a inscrição é do
+ * celular): um lembrete só, mesmo com vários perfis. Mudar o horário
+ * rearma o aviso ainda hoje (regra da Central).
+ */
+function NotificacoesSection() {
+  const { active, state, updateNotificacoes } = useStore();
+  const cfg = state.settings.notificacoes;
+  const suporte = suportePush();
+  const permissao = permissaoNotif();
+  const [ocupado, setOcupado] = useState(false);
+  const [mensagem, setMensagem] = useState<string | null>(null);
+  const [inscrito, setInscrito] = useState<boolean | null>(null);
+
+  // Estado real no servidor, pra tela não mentir.
+  useEffect(() => {
+    if (!cfg.ativo || suporte !== 'ok' || permissao !== 'granted') {
+      setInscrito(null);
+      return;
+    }
+    let vivo = true;
+    statusNotif().then((v) => { if (vivo) setInscrito(v); });
+    return () => { vivo = false; };
+  }, [cfg.ativo, cfg.hora, suporte, permissao]);
+
+  const estudouHoje =
+    !!active && (active.lastActiveDate === todayKey() || (active.dailyDate === todayKey() && active.dailyXp > 0));
+
+  async function alternar(ligar: boolean) {
+    setOcupado(true);
+    setMensagem(null);
+    try {
+      if (ligar) {
+        await ligarNotif(cfg);
+        updateNotificacoes({ ativo: true });
+        if (estudouHoje && cfg.naoAvisarSeEstudou) await avisarEstudouHoje().catch(() => {});
+        setMensagem(`Lembrete ligado para as ${cfg.hora}, mesmo com o app fechado. 🔔`);
+      } else {
+        await desligarNotif();
+        updateNotificacoes({ ativo: false });
+        setMensagem('Lembrete desligado neste aparelho.');
+      }
+    } catch (e) {
+      setMensagem(e instanceof Error ? e.message : 'Não foi possível concluir agora.');
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function mudarHora(hora: string) {
+    if (!hora) return;
+    const nova = { ...cfg, hora };
+    updateNotificacoes({ hora });
+    if (!cfg.ativo) return;
+    try {
+      await sincronizarNotif(nova, 'atualizar');
+      setMensagem(`Lembrete às ${hora} — vale já hoje.`);
+    } catch {
+      setMensagem('Horário salvo neste aparelho; sincroniza ao abrir o app com internet.');
+    }
+  }
+
+  async function mudarSupressao(v: boolean) {
+    const nova = { ...cfg, naoAvisarSeEstudou: v };
+    updateNotificacoes({ naoAvisarSeEstudou: v });
+    if (!cfg.ativo) return;
+    try {
+      await sincronizarNotif(nova, 'atualizar');
+      if (v && estudouHoje) await avisarEstudouHoje().catch(() => {});
+    } catch {
+      setMensagem('Preferência salva; sincroniza ao abrir o app com internet.');
+    }
+  }
+
+  async function testar() {
+    if (!cfg.ativo) {
+      setMensagem('Ligue o lembrete primeiro, depois teste.');
+      return;
+    }
+    setOcupado(true);
+    try {
+      await testarNotif();
+      setMensagem('Teste enviado: deve chegar em instantes. 🔔');
+    } catch (e) {
+      setMensagem(e instanceof Error ? e.message : 'Não foi possível enviar o teste.');
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  const estado = !cfg.ativo
+    ? 'Desligado neste aparelho.'
+    : suporte === 'ios-instalar'
+      ? 'No iPhone/iPad, o aviso só funciona com o app instalado na tela de início.'
+      : suporte !== 'ok'
+        ? 'Este navegador não suporta avisos. Use o app instalado ou o Chrome.'
+        : permissao === 'denied'
+          ? '⚠ Permissão bloqueada neste aparelho. Libere as notificações do Duo Learn nos ajustes do celular.'
+          : permissao !== 'granted'
+            ? '⚠ Permissão ainda não concedida. Desligue e ligue de novo para o celular perguntar.'
+            : inscrito === true
+              ? `✓ Inscrito neste aparelho: chega às ${cfg.hora}, mesmo com o app fechado.`
+              : inscrito === false
+                ? '⚠ Inscrição não encontrada. Desligue e ligue de novo.'
+                : 'Não consegui conferir a inscrição agora (sem rede?).';
+
+  return (
+    <Section title="🔔 Notificações" hint="Um lembrete por dia neste aparelho, no horário que você escolher.">
+      <Toggle
+        label="Lembrete diário de estudo"
+        hint="Uma historinha por dia, sem culpa: só um convite com o bloco do dia"
+        value={cfg.ativo}
+        onChange={(v) => { if (!ocupado) void alternar(v); }}
+      />
+      <div className="flex min-h-14 items-center justify-between gap-3 py-2">
+        <div className="min-w-0">
+          <p className="font-extrabold">Horário do lembrete</p>
+          <p className="text-sm text-slate-500">Mudar o horário vale já hoje</p>
+        </div>
+        <input
+          type="time"
+          value={cfg.hora}
+          aria-label="Horário do lembrete diário"
+          onChange={(e) => void mudarHora(e.target.value)}
+          className="min-h-11 shrink-0 rounded-xl border-2 border-slate-200 bg-white px-3 font-extrabold"
+        />
+      </div>
+      <Toggle
+        label="Não avisar se já estudei hoje"
+        hint="Fez a lição, treino ou revisão: o lembrete do dia não vem"
+        value={cfg.naoAvisarSeEstudou}
+        onChange={(v) => void mudarSupressao(v)}
+      />
+      <div className="py-2">
+        <p className="text-sm font-bold text-slate-500" role="status">{mensagem ?? estado}</p>
+        {suporte === 'ios-instalar' && (
+          <p className="mt-2 rounded-2xl border-2 border-amber-300 bg-amber-50 p-3 text-sm font-bold text-amber-800">
+            No iPhone/iPad: toque em Compartilhar → “Adicionar à Tela de Início”, abra o Duo Learn pelo
+            ícone novo e ligue o lembrete aqui. É uma regra do iOS para avisos.
+          </p>
+        )}
+        <button
+          onClick={() => void testar()}
+          disabled={ocupado}
+          className="mt-3 min-h-11 rounded-xl border-2 border-slate-200 bg-white px-4 font-extrabold hover:bg-slate-50 disabled:opacity-40"
+        >
+          🔔 Testar notificação agora
+        </button>
+      </div>
+    </Section>
   );
 }

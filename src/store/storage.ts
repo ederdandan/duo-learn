@@ -2,6 +2,7 @@ import type { AppState, UserProfile } from '../types';
 import { MAX_HEARTS, MAX_HISTORY } from '../lib/rules';
 import { weekKey } from '../lib/dates';
 import { DEFAULT_PREFS, normalizePrefs } from '../lib/prefs';
+import { DEFAULT_NOTIF, normalizeNotifPrefs } from '../lib/notificacoes';
 
 // Banco local versionado:
 // - v2 grava em `duo-learn:v2`; a chave v1 (`duo-learn:v1`) é só lida na
@@ -17,7 +18,7 @@ export const emptyState = (): AppState => ({
   version: 2,
   profiles: [],
   activeProfileId: null,
-  settings: { muted: false, prefs: { ...DEFAULT_PREFS }, prefsUpdatedAt: 0 },
+  settings: { muted: false, prefs: { ...DEFAULT_PREFS }, prefsUpdatedAt: 0, notificacoes: { ...DEFAULT_NOTIF } },
 });
 
 export interface LoadResult {
@@ -106,7 +107,7 @@ export function parseState(data: unknown): AppState {
     throw new Error('Arquivo inválido: não parece um backup do Duo Learn.');
   }
   const d = data as Partial<AppState> & {
-    settings?: { muted?: boolean; prefs?: unknown; prefsUpdatedAt?: number };
+    settings?: { muted?: boolean; prefs?: unknown; prefsUpdatedAt?: number; notificacoes?: unknown };
   };
   const raw = (d.profiles ?? []) as Array<Partial<UserProfile> | null>;
   const profiles = raw
@@ -184,6 +185,8 @@ export function parseState(data: unknown): AppState {
       muted: d.settings?.muted === true,
       prefs: normalizePrefs(d.settings?.prefs),
       prefsUpdatedAt: typeof d.settings?.prefsUpdatedAt === 'number' ? d.settings.prefsUpdatedAt : 0,
+      // v2.4: estado v2.3 ganha o lembrete desligado, sem perder nada.
+      notificacoes: normalizeNotifPrefs(d.settings?.notificacoes),
     },
   };
 }

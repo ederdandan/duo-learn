@@ -216,8 +216,9 @@ export function ProfilePage() {
       <section className="rounded-3xl border-2 border-slate-200 bg-white p-5">
         <h2 className="mb-1 text-lg font-extrabold">Sobre o app</h2>
         <p className="mb-3 text-sm text-slate-500">
-          Duo Learn versão <b>{APP_VERSION}</b> · sem cadastro, sem anúncios, sem rastreadores. Seus dados ficam
-          só neste aparelho. O microfone precisa de internet; digitar vale o mesmo.
+          Duo Learn versão <b>{APP_VERSION}</b> · sem cadastro, sem anúncios, sem rastreadores. Seu progresso fica
+          só neste aparelho; se ligar o lembrete, a Central de Avisos guarda só a inscrição do aparelho,
+          o horário escolhido e o fuso — nada do seu progresso. O microfone precisa de internet; digitar vale o mesmo.
         </p>
         <Button
           variant="secondary"
